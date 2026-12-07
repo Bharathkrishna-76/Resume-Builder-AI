@@ -20,7 +20,7 @@ jobs:
             echo "::error::Signing keystore tracked in git!"
             exit 1
           fi
-          if grep -rnE 'AIza[0-9A-Za-z\-_]{35}|ghp_[0-9A-Za-z]{36}|BEGIN PRIVATE KEY' app/src/ website/ .github/; then
+          if grep -rnE --exclude='security-quality.yml' 'AIza[0-9A-Za-z\-_]{35}|ghp_[0-9A-Za-z]{36}|BEGIN PRIVATE KEY' app/src/ website/ .github/; then
             echo "::error::Potential secret detected in source tree!"
             exit 1
           fi

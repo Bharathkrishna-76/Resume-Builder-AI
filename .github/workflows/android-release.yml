@@ -99,7 +99,7 @@ jobs:
         env:
           KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "$KEYSTORE_BASE64" ]; then
             echo "::error::Missing GitHub Secret: ANDROID_KEYSTORE_BASE64. Add it in Settings -> Secrets and variables -> Actions."
@@ -107,10 +107,6 @@ jobs:
           fi
           if [ -z "$STORE_PASSWORD" ]; then
             echo "::error::Missing GitHub Secret: ANDROID_KEYSTORE_PASSWORD. Add it in Settings -> Secrets and variables -> Actions."
-            exit 1
-          fi
-          if [ -z "$KEY_PASSWORD" ]; then
-            echo "::error::Missing GitHub Secret: ANDROID_KEY_PASSWORD. Add it in Settings -> Secrets and variables -> Actions."
             exit 1
           fi
 
@@ -134,7 +130,7 @@ jobs:
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
           STORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD || secrets.ANDROID_KEYSTORE_PASSWORD }}
           GITHUB_OWNER: ${{ github.repository_owner }}
           GITHUB_REPO: ${{ github.event.repository.name }}
           APP_VERSION_NAME: ${{ steps.tag.outputs.version_name }}
