@@ -17,23 +17,30 @@ jobs:
       - name: Check for Accidental Hardcoded Secrets or Keystores
         run: |
           if git ls-files | grep -E '\.(jks|keystore|p12)$'; then
-            echo "ERROR: Signing keystore tracked in git!"
+            echo "::error::Signing keystore tracked in git!"
             exit 1
           fi
           if grep -rnE 'AIza[0-9A-Za-z\-_]{35}|ghp_[0-9A-Za-z]{36}|BEGIN PRIVATE KEY' app/src/ website/ .github/; then
-            echo "ERROR: Potential secret detected in source tree!"
+            echo "::error::Potential secret detected in source tree!"
             exit 1
           fi
           echo "Secret pattern check passed."
 
-      - name: Set up JDK 17
+      - name: Set up JDK 21
         uses: actions/setup-java@v4
         with:
           distribution: temurin
-          java-version: '17'
+          java-version: '21'
 
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
+
+      - name: Prepare Gradle Wrapper & Debug Keystore
+        run: |
+          chmod +x gradlew
+          if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
+            tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore
+          fi
 
       - name: Android Lint & Static Quality Check
         run: ./gradlew :app:lintDebug :app:testDebugUnitTest
