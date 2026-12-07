@@ -29,6 +29,7 @@ import com.example.resumecraft.sync.SyncReport
 import com.example.resumecraft.updater.AndroidApkIntegrityVerifier
 import com.example.resumecraft.updater.ApkDownloadState
 import com.example.resumecraft.updater.AppReleaseInfo
+import com.example.resumecraft.updater.GitHubRepoConnectionResult
 import com.example.resumecraft.updater.GitHubReleaseUpdater
 import com.example.resumecraft.updater.UpdateCheckResult
 import com.google.firebase.auth.FirebaseUser
@@ -122,6 +123,12 @@ class ResumeCraftViewModel(
 
     private val _apkDownloadState = MutableStateFlow<ApkDownloadState?>(null)
     val apkDownloadState: StateFlow<ApkDownloadState?> = _apkDownloadState.asStateFlow()
+
+    private val _gitHubConnectionState = MutableStateFlow<GitHubRepoConnectionResult?>(null)
+    val gitHubConnectionState: StateFlow<GitHubRepoConnectionResult?> = _gitHubConnectionState.asStateFlow()
+
+    private val _isConnectingGitHub = MutableStateFlow(false)
+    val isConnectingGitHub: StateFlow<Boolean> = _isConnectingGitHub.asStateFlow()
 
     private val _snackbarMessage = MutableStateFlow<String?>(null)
     val snackbarMessage: StateFlow<String?> = _snackbarMessage.asStateFlow()
@@ -374,10 +381,51 @@ class ResumeCraftViewModel(
         }
     }
 
+    fun connectGitHubRepository(rawRepoInput: String) {
+        viewModelScope.launch {
+            val parsed = GitHubReleaseUpdater.parseRepoInput(rawRepoInput)
+            if (parsed == null) {
+                val msg = "Enter a valid GitHub URL or owner/repo (e.g. myuser/ResumeCraftAI)."
+                _gitHubConnectionState.value = GitHubRepoConnectionResult.Failed(msg)
+                _snackbarMessage.value = msg
+                return@launch
+            }
+            val (owner, repo) = parsed
+            _isConnectingGitHub.value = true
+            val result = updater.verifyRepositoryConnection(owner, repo)
+            _gitHubConnectionState.value = result
+            _isConnectingGitHub.value = false
+
+            when (result) {
+                is GitHubRepoConnectionResult.Connected -> {
+                    preferencesRepository.setGitHubRepository(result.owner, result.repo)
+                    _snackbarMessage.value = "Connected to ${result.owner}/${result.repo}."
+                    checkForAppUpdates()
+                }
+                is GitHubRepoConnectionResult.Failed -> {
+                    _snackbarMessage.value = result.reason
+                }
+            }
+        }
+    }
+
+    fun resetGitHubRepository() {
+        viewModelScope.launch {
+            preferencesRepository.resetGitHubRepository()
+            _gitHubConnectionState.value = null
+            _updateCheckState.value = null
+            _snackbarMessage.value = "Reset to build-configured GitHub repository."
+        }
+    }
+
     fun checkForAppUpdates() {
         viewModelScope.launch {
             _isCheckingUpdate.value = true
-            _updateCheckState.value = updater.checkForUpdate()
+            val snapshot = preferencesRepository.getSnapshot()
+            _updateCheckState.value = updater.checkForUpdate(
+                targetOwner = snapshot.effectiveGithubOwner,
+                targetRepo = snapshot.effectiveGithubRepo
+            )
             _isCheckingUpdate.value = false
         }
     }

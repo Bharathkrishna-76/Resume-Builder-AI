@@ -145,6 +145,8 @@ private fun AuthenticatedShell(
     val updateCheckState by viewModel.updateCheckState.collectAsStateWithLifecycle()
     val isCheckingUpdate by viewModel.isCheckingUpdate.collectAsStateWithLifecycle()
     val apkDownloadState by viewModel.apkDownloadState.collectAsStateWithLifecycle()
+    val gitHubConnectionState by viewModel.gitHubConnectionState.collectAsStateWithLifecycle()
+    val isConnectingGitHub by viewModel.isConnectingGitHub.collectAsStateWithLifecycle()
     val snackbarMessage by viewModel.snackbarMessage.collectAsStateWithLifecycle()
 
     val darkTheme = when (settings.themePreference) {
@@ -295,6 +297,8 @@ private fun AuthenticatedShell(
                                 TemplatesScreen(
                                     resumes = resumes,
                                     premiumState = premiumState,
+                                    adMobManager = viewModel.adMobManager,
+                                    personalizedAdsConsent = settings.personalizedAdsConsent,
                                     onApplyTemplate = { resumeId, templateId ->
                                         viewModel.applyTemplateToResume(resumeId, templateId)
                                     },
@@ -317,15 +321,21 @@ private fun AuthenticatedShell(
                                     settings = settings,
                                     premiumState = premiumState,
                                     premiumManager = viewModel.premiumManager,
+                                    adMobManager = viewModel.adMobManager,
                                     updateCheckState = updateCheckState,
                                     isCheckingUpdate = isCheckingUpdate,
                                     apkDownloadState = apkDownloadState,
+                                    gitHubConnectionState = gitHubConnectionState,
+                                    isConnectingGitHub = isConnectingGitHub,
                                     updater = viewModel.updater,
                                     onEditName = { viewModel.updateProfileName(it) },
                                     onThemeChange = { viewModel.setThemePreference(it) },
                                     onAiConsentChange = { viewModel.grantAiConsent(it) },
                                     onAdsConsentChange = { viewModel.setPersonalizedAdsConsent(it) },
+                                    onGrantBonusAiCredits = { viewModel.grantBonusAiCredits() },
                                     onRefreshPremium = { viewModel.refreshPremiumEntitlement() },
+                                    onConnectGitHubRepo = { input -> viewModel.connectGitHubRepository(input) },
+                                    onResetGitHubRepo = { viewModel.resetGitHubRepository() },
                                     onCheckUpdates = { viewModel.checkForAppUpdates() },
                                     onDownloadUpdate = { rel -> viewModel.downloadReleaseApk(context, rel) },
                                     onClearCache = { viewModel.clearLocalCache() },

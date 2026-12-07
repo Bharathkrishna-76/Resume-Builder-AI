@@ -1,4 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
+import java.util.Properties
 
 plugins {
   alias(libs.plugins.android.application)
@@ -8,6 +9,69 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+// Auto-config resolver: checks Gradle properties -> Environment variables -> .env -> .git/config -> safe defaults
+val localEnvProps = Properties().apply {
+  val envFile = rootProject.file(".env")
+  if (envFile.exists()) {
+    envFile.inputStream().use { load(it) }
+  }
+}
+
+fun resolveConfig(key: String, defaultValue: String): String {
+  val fromProp = (project.findProperty(key) as? String)?.trim()
+  if (!fromProp.isNullOrEmpty()) return fromProp
+  val fromEnv = System.getenv(key)?.trim()
+  if (!fromEnv.isNullOrEmpty()) return fromEnv
+  val fromDotEnv = localEnvProps.getProperty(key)?.trim()?.removeSurrounding("\"")
+  if (!fromDotEnv.isNullOrEmpty()) return fromDotEnv
+  return defaultValue
+}
+
+fun detectGitHubRepoPair(): Pair<String, String> {
+  // 1. GitHub Actions automatically provides GITHUB_REPOSITORY="owner/repo"
+  val ghRepoEnv = System.getenv("GITHUB_REPOSITORY")?.trim()
+  if (!ghRepoEnv.isNullOrEmpty() && ghRepoEnv.contains("/")) {
+    val parts = ghRepoEnv.split("/", limit = 2)
+    if (parts[0].isNotBlank() && parts[1].isNotBlank()) {
+      return parts[0].trim() to parts[1].trim()
+    }
+  }
+  // 2. Auto-detect from local .git/config origin remote URL when connected to GitHub
+  val gitConfigFile = rootProject.file(".git/config")
+  if (gitConfigFile.exists()) {
+    val content = runCatching { gitConfigFile.readText() }.getOrDefault("")
+    val regex = Regex("""github\.com[:/]([A-Za-z0-9_.\-]+)/([A-Za-z0-9_.\-]+?)(?:\.git)?(?:\s|$)""")
+    val match = regex.find(content)
+    if (match != null) {
+      return match.groupValues[1] to match.groupValues[2]
+    }
+  }
+  return "resumecraft-ai" to "resumecraft-android"
+}
+
+val (autoGitHubOwner, autoGitHubRepo) = detectGitHubRepoPair()
+val resolvedGitHubOwner = resolveConfig("GITHUB_OWNER", autoGitHubOwner)
+val resolvedGitHubRepo = resolveConfig("GITHUB_REPO", autoGitHubRepo)
+
+// Google official AdMob Test IDs (used safely by default & in debug builds)
+val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
+val testAdMobBannerId = "ca-app-pub-3940256099942544/6300978111"
+val testAdMobNativeId = "ca-app-pub-3940256099942544/2247696110"
+val testAdMobRewardedId = "ca-app-pub-3940256099942544/5224354917"
+
+val resolvedAdMobAppId = resolveConfig("ADMOB_APP_ID", testAdMobAppId)
+  .takeIf { Regex("""^ca-app-pub-\d{16}~\d{10}$""").matches(it) } ?: testAdMobAppId
+val resolvedAdMobBannerId = resolveConfig("ADMOB_BANNER_UNIT_ID", testAdMobBannerId)
+  .takeIf { Regex("""^ca-app-pub-\d{16}/\d{10}$""").matches(it) } ?: testAdMobBannerId
+val resolvedAdMobNativeId = resolveConfig("ADMOB_NATIVE_UNIT_ID", testAdMobNativeId)
+  .takeIf { Regex("""^ca-app-pub-\d{16}/\d{10}$""").matches(it) } ?: testAdMobNativeId
+val resolvedAdMobRewardedId = resolveConfig("ADMOB_REWARDED_UNIT_ID", testAdMobRewardedId)
+  .takeIf { Regex("""^ca-app-pub-\d{16}/\d{10}$""").matches(it) } ?: testAdMobRewardedId
+val resolvedAdMobEnabled = resolveConfig("ADMOB_ENABLED", "true").equals("true", ignoreCase = true)
+val resolvedPremiumEndpoint = resolveConfig("PREMIUM_VERIFY_ENDPOINT", "")
+
+fun String.escapeBuildConfig(): String = replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
@@ -16,15 +80,19 @@ android {
     applicationId = "com.aistudio.resumecraft.qvxrkn"
     minSdk = 24
     targetSdk = 36
-    versionCode = 1
-    versionName = "1.0.0"
+    versionCode = resolveConfig("APP_VERSION_CODE", "1").toIntOrNull()?.coerceAtLeast(1) ?: 1
+    versionName = resolveConfig("APP_VERSION_NAME", "1.0.0")
 
-    buildConfigField("String", "GITHUB_OWNER", "\"resumecraft-ai\"")
-    buildConfigField("String", "GITHUB_REPO", "\"resumecraft-android\"")
-    buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"ca-app-pub-3940256099942544/6300978111\"")
-    buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"ca-app-pub-3940256099942544/2247696110\"")
-    buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"ca-app-pub-3940256099942544/5224354917\"")
-    buildConfigField("String", "PREMIUM_VERIFY_ENDPOINT", "\"\"")
+    manifestPlaceholders["admobAppId"] = resolvedAdMobAppId
+
+    buildConfigField("String", "GITHUB_OWNER", "\"${resolvedGitHubOwner.escapeBuildConfig()}\"")
+    buildConfigField("String", "GITHUB_REPO", "\"${resolvedGitHubRepo.escapeBuildConfig()}\"")
+    buildConfigField("String", "ADMOB_APP_ID", "\"${resolvedAdMobAppId.escapeBuildConfig()}\"")
+    buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"${resolvedAdMobBannerId.escapeBuildConfig()}\"")
+    buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"${resolvedAdMobNativeId.escapeBuildConfig()}\"")
+    buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"${resolvedAdMobRewardedId.escapeBuildConfig()}\"")
+    buildConfigField("boolean", "ADMOB_ENABLED", resolvedAdMobEnabled.toString())
+    buildConfigField("String", "PREMIUM_VERIFY_ENDPOINT", "\"${resolvedPremiumEndpoint.escapeBuildConfig()}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -57,6 +125,12 @@ android {
       signingConfig = signingConfigs.getByName("release")
     }
     debug {
+      // Always protect AdMob policy in debug builds by forcing Google's official test IDs
+      manifestPlaceholders["admobAppId"] = testAdMobAppId
+      buildConfigField("String", "ADMOB_APP_ID", "\"$testAdMobAppId\"")
+      buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$testAdMobBannerId\"")
+      buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"$testAdMobNativeId\"")
+      buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"$testAdMobRewardedId\"")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
       signingConfig = signingConfigs.getByName("debugConfig")

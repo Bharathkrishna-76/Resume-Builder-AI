@@ -3,6 +3,7 @@ package com.example.resumecraft
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.example.resumecraft.ads.AdConfiguration
+import com.example.resumecraft.ads.AdMobConfigValidator
 import com.example.resumecraft.ads.AdMobManager
 import com.example.resumecraft.ai.AiFeatureType
 import com.example.resumecraft.ai.AiStreamEvent
@@ -29,6 +30,8 @@ import com.example.resumecraft.updater.GitHubReleaseAsset
 import com.example.resumecraft.updater.GitHubReleaseDto
 import com.example.resumecraft.updater.GitHubReleaseUpdater
 import com.example.resumecraft.updater.GitHubReleasesApi
+import com.example.resumecraft.updater.GitHubRepoConnectionResult
+import com.example.resumecraft.updater.GitHubRepoMetadataDto
 import com.example.resumecraft.updater.UpdateCheckResult
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -176,16 +179,35 @@ class ResumeFeaturesUnitTest {
     // --- 2. GitHub Releases Updater Tests ---
 
     @Test
-    fun `updater detects new release latest version and network failure`() = runTest {
+    fun `updater detects new release latest version network failure and parses github repo urls`() = runTest {
+        assertEquals("alice" to "ResumeCraftAI", GitHubReleaseUpdater.parseRepoInput("alice/ResumeCraftAI"))
+        assertEquals("alice" to "ResumeCraftAI", GitHubReleaseUpdater.parseRepoInput("https://github.com/alice/ResumeCraftAI.git"))
+        assertEquals("alice" to "ResumeCraftAI", GitHubReleaseUpdater.parseRepoInput("https://github.com/alice/ResumeCraftAI/releases/latest"))
+        assertEquals("alice" to "ResumeCraftAI", GitHubReleaseUpdater.parseRepoInput("git@github.com:alice/ResumeCraftAI.git"))
+        assertEquals(null, GitHubReleaseUpdater.parseRepoInput("not-a-valid-repo"))
+
         val newerApi = object : GitHubReleasesApi {
+            override suspend fun getRepository(owner: String, repo: String) = GitHubRepoMetadataDto(
+                fullName = "$owner/$repo",
+                htmlUrl = "https://github.com/$owner/$repo",
+                defaultBranch = "main",
+                hasPages = true
+            )
+
             override suspend fun getLatestRelease(owner: String, repo: String) = GitHubReleaseDto(
                 tagName = "v1.2.0",
-                body = "versionCode: 3\nSHA-256: ${"a".repeat(64)}\nAdded PDF polish.",
+                body = "versionCode: 3\nSHA-256: `${"a".repeat(64)}`\nAdded PDF polish.",
                 htmlUrl = "https://github.com/$owner/$repo/releases/tag/v1.2.0",
                 assets = listOf(GitHubReleaseAsset("ResumeCraftAI-v1.2.0.apk", "https://example.com/app.apk", 1024))
             )
         }
         val updater = GitHubReleaseUpdater(owner = "org", repo = "app", api = newerApi)
+
+        val conn = updater.verifyRepositoryConnection("alice", "ResumeCraftAI")
+        assertTrue(conn is GitHubRepoConnectionResult.Connected)
+        val connected = conn as GitHubRepoConnectionResult.Connected
+        assertEquals("https://alice.github.io/ResumeCraftAI/", connected.pagesUrl)
+        assertTrue(connected.hasPages)
 
         val updateRes = updater.checkForUpdate(installedVersionCode = 1, installedVersionName = "1.0.0")
         assertTrue(updateRes is UpdateCheckResult.UpdateAvailable)
@@ -197,12 +219,17 @@ class ResumeFeaturesUnitTest {
         assertTrue(upToDateRes is UpdateCheckResult.UpToDate)
 
         val failingApi = object : GitHubReleasesApi {
+            override suspend fun getRepository(owner: String, repo: String): GitHubRepoMetadataDto {
+                throw IOException("No internet")
+            }
+
             override suspend fun getLatestRelease(owner: String, repo: String): GitHubReleaseDto {
                 throw IOException("No internet")
             }
         }
         val unavail = GitHubReleaseUpdater(api = failingApi).checkForUpdate(1, "1.0.0")
         assertTrue(unavail is UpdateCheckResult.Unavailable)
+        assertTrue(GitHubReleaseUpdater(api = failingApi).verifyRepositoryConnection("a", "b") is GitHubRepoConnectionResult.Failed)
 
         assertTrue(GitHubReleaseUpdater.compareSemVer("1.10.0", "1.2.0") > 0)
         assertEquals(0, GitHubReleaseUpdater.compareSemVer("v1.0.0", "1.0.0"))
@@ -288,10 +315,29 @@ class ResumeFeaturesUnitTest {
     // --- 3. AdMob & Premium Entitlement Tests ---
 
     @Test
-    fun `admob manager defaults to test ad units respects consent and fails gracefully`() {
+    fun `admob manager validates ids falls back safely respects consent and resolves adaptive banner`() {
+        val context = ApplicationProvider.getApplicationContext<Context>()
         val manager = AdMobManager(AdConfiguration())
         assertTrue(manager.config.isTestMode)
+        assertTrue(manager.config.appId.contains("3940256099942544"))
         assertTrue(manager.config.bannerUnitId.contains("3940256099942544"))
+        assertEquals("Active • Test Mode", manager.config.modeLabel)
+        assertTrue(manager.config.maskedAppId().contains("••••"))
+
+        // Validator accepts real AdMob format and falls back safely on malformed input
+        assertTrue(AdMobConfigValidator.isValidAppId("ca-app-pub-1234567890123456~1234567890"))
+        assertFalse(AdMobConfigValidator.isValidAppId("invalid-id"))
+        assertEquals(
+            AdMobConfigValidator.GOOGLE_TEST_APP_ID,
+            AdMobConfigValidator.sanitizeAppId("malformed")
+        )
+        assertEquals(
+            AdMobConfigValidator.GOOGLE_TEST_BANNER_UNIT_ID,
+            AdMobConfigValidator.sanitizeUnitId("bad", AdMobConfigValidator.GOOGLE_TEST_BANNER_UNIT_ID)
+        )
+
+        val bannerSize = manager.resolveAdaptiveBannerSize(context, 360)
+        assertNotNull(bannerSize)
 
         val nonPersonalized = manager.buildAdRequest(personalizedConsentGranted = false)
         assertNotNull(nonPersonalized)

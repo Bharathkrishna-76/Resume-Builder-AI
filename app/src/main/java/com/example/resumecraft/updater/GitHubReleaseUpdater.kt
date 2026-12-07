@@ -44,13 +44,42 @@ data class GitHubReleaseDto(
     val assets: List<GitHubReleaseAsset> = emptyList()
 )
 
+@JsonClass(generateAdapter = true)
+data class GitHubRepoMetadataDto(
+    @Json(name = "full_name") val fullName: String,
+    @Json(name = "html_url") val htmlUrl: String = "",
+    @Json(name = "default_branch") val defaultBranch: String = "main",
+    val description: String? = null,
+    @Json(name = "has_pages") val hasPages: Boolean = false
+)
+
 interface GitHubReleasesApi {
+    @Headers("Accept: application/vnd.github+json")
+    @GET("repos/{owner}/{repo}")
+    suspend fun getRepository(
+        @Path("owner") owner: String,
+        @Path("repo") repo: String
+    ): GitHubRepoMetadataDto
+
     @Headers("Accept: application/vnd.github+json")
     @GET("repos/{owner}/{repo}/releases/latest")
     suspend fun getLatestRelease(
         @Path("owner") owner: String,
         @Path("repo") repo: String
     ): GitHubReleaseDto
+}
+
+sealed interface GitHubRepoConnectionResult {
+    data class Connected(
+        val owner: String,
+        val repo: String,
+        val htmlUrl: String,
+        val defaultBranch: String,
+        val pagesUrl: String,
+        val hasPages: Boolean
+    ) : GitHubRepoConnectionResult
+
+    data class Failed(val reason: String) : GitHubRepoConnectionResult
 }
 
 data class AppReleaseInfo(
@@ -172,12 +201,49 @@ class GitHubReleaseUpdater(
     private val okHttpClient: OkHttpClient = defaultHttpClient(),
     private val verifier: ApkIntegrityVerifier = AndroidApkIntegrityVerifier()
 ) {
+    /**
+     * Verifies a public GitHub repository connection (no Personal Access Token needed)
+     * and returns its canonical metadata and GitHub Pages URL.
+     */
+    suspend fun verifyRepositoryConnection(
+        targetOwner: String = owner,
+        targetRepo: String = repo
+    ): GitHubRepoConnectionResult = withContext(Dispatchers.IO) {
+        val cleanOwner = targetOwner.trim()
+        val cleanRepo = targetRepo.trim()
+        if (cleanOwner.isBlank() || cleanRepo.isBlank()) {
+            return@withContext GitHubRepoConnectionResult.Failed("Enter a valid GitHub repository (owner/repo).")
+        }
+        try {
+            val meta = api.getRepository(cleanOwner, cleanRepo)
+            val canonicalParts = meta.fullName.split("/", limit = 2)
+            val resolvedOwner = canonicalParts.getOrNull(0)?.ifBlank { cleanOwner } ?: cleanOwner
+            val resolvedRepo = canonicalParts.getOrNull(1)?.ifBlank { cleanRepo } ?: cleanRepo
+            GitHubRepoConnectionResult.Connected(
+                owner = resolvedOwner,
+                repo = resolvedRepo,
+                htmlUrl = meta.htmlUrl.ifBlank { "https://github.com/$resolvedOwner/$resolvedRepo" },
+                defaultBranch = meta.defaultBranch,
+                pagesUrl = "https://$resolvedOwner.github.io/$resolvedRepo/",
+                hasPages = meta.hasPages
+            )
+        } catch (e: Exception) {
+            GitHubRepoConnectionResult.Failed(
+                "Could not verify $cleanOwner/$cleanRepo on GitHub: ${e.localizedMessage ?: "Repository not reachable"}"
+            )
+        }
+    }
+
     suspend fun checkForUpdate(
         installedVersionCode: Int = BuildConfig.VERSION_CODE,
-        installedVersionName: String = BuildConfig.VERSION_NAME
+        installedVersionName: String = BuildConfig.VERSION_NAME,
+        targetOwner: String = owner,
+        targetRepo: String = repo
     ): UpdateCheckResult = withContext(Dispatchers.IO) {
+        val activeOwner = targetOwner.trim().ifBlank { owner }
+        val activeRepo = targetRepo.trim().ifBlank { repo }
         try {
-            val dto = api.getLatestRelease(owner, repo)
+            val dto = api.getLatestRelease(activeOwner, activeRepo)
             val parsedVersionName = dto.tagName.removePrefix("v").trim()
             val parsedCode = extractVersionCode(dto.body, parsedVersionName)
             val apkAsset = dto.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
@@ -203,7 +269,7 @@ class GitHubReleaseUpdater(
             }
         } catch (e: Exception) {
             UpdateCheckResult.Unavailable(
-                "Could not reach GitHub Releases ($owner/$repo): ${e.localizedMessage ?: "Network unavailable"}"
+                "Could not reach GitHub Releases ($activeOwner/$activeRepo): ${e.localizedMessage ?: "Network unavailable"}"
             )
         }
     }
@@ -299,15 +365,44 @@ class GitHubReleaseUpdater(
     }
 
     companion object {
+        /**
+         * Parses user-supplied GitHub URLs or slugs into an (owner, repo) pair.
+         * Supports:
+         * - "owner/repo"
+         * - "https://github.com/owner/repo"
+         * - "https://github.com/owner/repo.git"
+         * - "https://github.com/owner/repo/releases"
+         * - "git@github.com:owner/repo.git"
+         */
+        fun parseRepoInput(raw: String): Pair<String, String>? {
+            val trimmed = raw.trim()
+            if (trimmed.isEmpty()) return null
+
+            val urlRegex = Regex("""(?:https?://)?(?:www\.)?github\.com[:/]([A-Za-z0-9_.\-]+)/([A-Za-z0-9_.\-]+?)(?:\.git)?(?:/.*)?$""", RegexOption.IGNORE_CASE)
+            urlRegex.find(trimmed)?.let { match ->
+                val owner = match.groupValues[1]
+                val repo = match.groupValues[2]
+                if (owner.isNotBlank() && repo.isNotBlank()) return owner to repo
+            }
+
+            val slugRegex = Regex("""^([A-Za-z0-9_.\-]+)/([A-Za-z0-9_.\-]+?)(?:\.git)?$""")
+            slugRegex.find(trimmed)?.let { match ->
+                val owner = match.groupValues[1]
+                val repo = match.groupValues[2]
+                if (owner.isNotBlank() && repo.isNotBlank()) return owner to repo
+            }
+            return null
+        }
+
         fun extractSha256FromNotes(notes: String?): String? {
             if (notes.isNullOrBlank()) return null
-            val match = Regex("(?:SHA-?256[:\\s]+)([a-fA-F0-9]{64})").find(notes)
+            val match = Regex("(?:SHA-?256[:\\s`]+)([a-fA-F0-9]{64})").find(notes)
             return match?.groupValues?.getOrNull(1)?.lowercase()
         }
 
         fun extractVersionCode(notes: String?, versionName: String): Int {
             val fromNotes = notes?.let {
-                Regex("versionCode[:\\s]+(\\d+)", RegexOption.IGNORE_CASE)
+                Regex("versionCode[:\\s`]+(\\d+)", RegexOption.IGNORE_CASE)
                     .find(it)?.groupValues?.getOrNull(1)?.toIntOrNull()
             }
             if (fromNotes != null) return fromNotes

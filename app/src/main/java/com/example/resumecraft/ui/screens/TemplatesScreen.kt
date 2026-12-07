@@ -48,15 +48,19 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.example.resumecraft.ads.AdMobManager
 import com.example.resumecraft.domain.model.ResumeDocument
 import com.example.resumecraft.domain.model.ResumeTemplate
 import com.example.resumecraft.domain.model.TemplateCatalog
 import com.example.resumecraft.premium.PremiumEntitlementState
+import com.example.resumecraft.ui.components.AdMobBannerSlot
 
 @Composable
 fun TemplatesScreen(
     resumes: List<ResumeDocument>,
     premiumState: PremiumEntitlementState,
+    adMobManager: AdMobManager,
+    personalizedAdsConsent: Boolean,
     onApplyTemplate: (resumeId: String, templateId: String) -> Unit,
     onCreateWithTemplate: (templateId: String) -> Unit,
     onOpenPremiumSettings: () -> Unit
@@ -125,6 +129,14 @@ fun TemplatesScreen(
                     Spacer(modifier = Modifier.weight(1f))
                 }
             }
+        }
+
+        item {
+            AdMobBannerSlot(
+                adMobManager = adMobManager,
+                personalizedConsentGranted = personalizedAdsConsent,
+                isPremiumUser = isPremiumUser
+            )
         }
     }
 

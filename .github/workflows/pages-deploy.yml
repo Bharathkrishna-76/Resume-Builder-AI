@@ -26,10 +26,23 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
+      - name: Auto-Configure Website Repository Metadata
+        run: |
+          OWNER="${{ github.repository_owner }}"
+          REPO="${{ github.event.repository.name }}"
+          cat <<EOF > website/config.js
+          window.__RESUMECRAFT_CONFIG__ = {
+            owner: "${OWNER}",
+            repo: "${REPO}"
+          };
+          EOF
+          echo "Auto-configured GitHub Pages for ${OWNER}/${REPO}"
+
       - name: Validate Website Files
         run: |
           test -f website/index.html
           test -f website/style.css
+          test -f website/config.js
           test -f website/script.js
           test -f website/privacy.html
           echo "Website files validated."

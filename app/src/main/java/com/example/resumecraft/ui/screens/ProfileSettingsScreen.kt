@@ -1,5 +1,6 @@
 package com.example.resumecraft.ui.screens
 
+import android.app.Activity
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,9 +19,13 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Help
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.Campaign
 import androidx.compose.material.icons.filled.CleaningServices
+import androidx.compose.material.icons.filled.CloudDone
 import androidx.compose.material.icons.filled.DeleteForever
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Link
+import androidx.compose.material.icons.filled.PlayCircle
 import androidx.compose.material.icons.filled.Policy
 import androidx.compose.material.icons.filled.SystemUpdate
 import androidx.compose.material.icons.filled.VerifiedUser
@@ -55,8 +60,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import coil.compose.AsyncImage
 import com.example.BuildConfig
+import com.example.resumecraft.ads.AdLoadStatus
+import com.example.resumecraft.ads.AdMobManager
 import com.example.resumecraft.data.local.UserSettings
 import com.example.resumecraft.domain.model.StudentProfile
 import com.example.resumecraft.domain.model.ThemePreference
@@ -64,6 +72,7 @@ import com.example.resumecraft.premium.PremiumEntitlementState
 import com.example.resumecraft.premium.PremiumManager
 import com.example.resumecraft.updater.ApkDownloadState
 import com.example.resumecraft.updater.AppReleaseInfo
+import com.example.resumecraft.updater.GitHubRepoConnectionResult
 import com.example.resumecraft.updater.GitHubReleaseUpdater
 import com.example.resumecraft.updater.UpdateCheckResult
 
@@ -73,15 +82,21 @@ fun ProfileSettingsScreen(
     settings: UserSettings,
     premiumState: PremiumEntitlementState,
     premiumManager: PremiumManager,
+    adMobManager: AdMobManager,
     updateCheckState: UpdateCheckResult?,
     isCheckingUpdate: Boolean,
     apkDownloadState: ApkDownloadState?,
+    gitHubConnectionState: GitHubRepoConnectionResult?,
+    isConnectingGitHub: Boolean,
     updater: GitHubReleaseUpdater,
     onEditName: (String) -> Unit,
     onThemeChange: (ThemePreference) -> Unit,
     onAiConsentChange: (Boolean) -> Unit,
     onAdsConsentChange: (Boolean) -> Unit,
+    onGrantBonusAiCredits: () -> Unit,
     onRefreshPremium: () -> Unit,
+    onConnectGitHubRepo: (String) -> Unit,
+    onResetGitHubRepo: () -> Unit,
     onCheckUpdates: () -> Unit,
     onDownloadUpdate: (AppReleaseInfo) -> Unit,
     onClearCache: () -> Unit,
@@ -90,7 +105,13 @@ fun ProfileSettingsScreen(
     onMessage: (String) -> Unit
 ) {
     val context = LocalContext.current
+    val adMobInitialized by adMobManager.isInitialized.collectAsStateWithLifecycle()
+    val bannerStatus by adMobManager.bannerStatus.collectAsStateWithLifecycle()
+    val rewardedStatus by adMobManager.rewardedStatus.collectAsStateWithLifecycle()
+    val isPremiumUser = premiumState is PremiumEntitlementState.ActivePremium
+
     var showEditProfileDialog by remember { mutableStateOf(false) }
+    var showGitHubConnectDialog by remember { mutableStateOf(false) }
     var showPrivacyDialog by remember { mutableStateOf(false) }
     var showHelpDialog by remember { mutableStateOf(false) }
     var showClearCacheDialog by remember { mutableStateOf(false) }
@@ -284,38 +305,168 @@ fun ProfileSettingsScreen(
             }
         }
 
-        // GitHub Releases APK Updater
+        // AdMob Monetization & Rewarded Credits Card
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(18.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
             ) {
-                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Filled.Campaign, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
                         Spacer(modifier = Modifier.width(8.dp))
-                        Column {
-                            Text("App Updates (GitHub Releases)", style = MaterialTheme.typography.titleMedium)
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("AdMob Configuration", style = MaterialTheme.typography.titleMedium)
                             Text(
-                                "Installed: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE}) • ${BuildConfig.GITHUB_OWNER}/${BuildConfig.GITHUB_REPO}",
+                                text = "${adMobManager.config.modeLabel} • App ID: ${adMobManager.config.maskedAppId()}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
                     }
 
-                    Button(
-                        onClick = onCheckUpdates,
-                        enabled = !isCheckingUpdate,
-                        modifier = Modifier.testTag("check_updates_button")
-                    ) {
-                        if (isCheckingUpdate) {
-                            CircularProgressIndicator(modifier = Modifier.size(18.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text("Checking GitHub Releases...")
+                    val bannerLabel = when (bannerStatus) {
+                        AdLoadStatus.Ready -> "Banner: Ready"
+                        AdLoadStatus.Loading -> "Banner: Loading"
+                        is AdLoadStatus.Failed -> "Banner: Hidden"
+                        AdLoadStatus.Idle -> "Banner: Standby"
+                    }
+                    val rewardedLabel = when (rewardedStatus) {
+                        AdLoadStatus.Ready -> "Rewarded: Ready"
+                        AdLoadStatus.Loading -> "Rewarded: Loading"
+                        is AdLoadStatus.Failed -> "Rewarded: Retryable"
+                        AdLoadStatus.Idle -> "Rewarded: Standby"
+                    }
+                    Text(
+                        text = if (isPremiumUser) {
+                            "Ads are disabled for your Active Premium account."
                         } else {
-                            Text("Check for Updates")
+                            "SDK: ${if (adMobInitialized) "Initialized" else "Initializing"} • $bannerLabel • $rewardedLabel"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    if (!isPremiumUser && adMobManager.config.adsEnabled) {
+                        OutlinedButton(
+                            onClick = {
+                                val activity = context as? Activity
+                                if (activity == null) {
+                                    onMessage("Rewarded ad requires an active screen.")
+                                } else {
+                                    adMobManager.showRewardedAd(
+                                        activity = activity,
+                                        personalizedConsentGranted = settings.personalizedAdsConsent,
+                                        onRewardEarned = { onGrantBonusAiCredits() },
+                                        onUnavailable = { reason -> onMessage(reason) }
+                                    )
+                                }
+                            },
+                            modifier = Modifier.testTag("settings_rewarded_ad_button")
+                        ) {
+                            Icon(Icons.Filled.PlayCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Watch Rewarded Ad (+3 AI Credits)")
+                        }
+                    }
+                }
+            }
+        }
+
+        // GitHub Connect & Direct APK Releases Updater
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(18.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+            ) {
+                Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.SystemUpdate, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text("GitHub Connect & Updates", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "Installed: v${BuildConfig.VERSION_NAME} (code ${BuildConfig.VERSION_CODE})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                "Repo: ${settings.effectiveGithubOwner}/${settings.effectiveGithubRepo} (${if (settings.isUsingCustomGitHubRepo) "Connected" else "Auto-Configured"})",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
+                            )
+                        }
+                    }
+
+                    when (gitHubConnectionState) {
+                        is GitHubRepoConnectionResult.Connected -> {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.45f),
+                                shape = RoundedCornerShape(10.dp),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(10.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Icon(Icons.Filled.CloudDone, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Column {
+                                        Text(
+                                            "Verified ${gitHubConnectionState.owner}/${gitHubConnectionState.repo} (${gitHubConnectionState.defaultBranch})",
+                                            style = MaterialTheme.typography.labelMedium,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        Text(
+                                            "Pages: ${gitHubConnectionState.pagesUrl}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        is GitHubRepoConnectionResult.Failed -> {
+                            Text(
+                                gitHubConnectionState.reason,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error
+                            )
+                        }
+                        null -> Unit
+                    }
+
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                            onClick = onCheckUpdates,
+                            enabled = !isCheckingUpdate,
+                            modifier = Modifier.testTag("check_updates_button")
+                        ) {
+                            if (isCheckingUpdate) {
+                                CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp, color = MaterialTheme.colorScheme.onPrimary)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Checking...")
+                            } else {
+                                Text("Check Updates")
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = { showGitHubConnectDialog = true },
+                            enabled = !isConnectingGitHub,
+                            modifier = Modifier.testTag("connect_github_button")
+                        ) {
+                            Icon(Icons.Filled.Link, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(if (isConnectingGitHub) "Connecting..." else "Connect Repo")
+                        }
+                        if (settings.isUsingCustomGitHubRepo) {
+                            TextButton(onClick = onResetGitHubRepo) {
+                                Text("Reset")
+                            }
                         }
                     }
 
@@ -468,6 +619,46 @@ fun ProfileSettingsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showEditProfileDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
+
+    if (showGitHubConnectDialog) {
+        var repoInput by remember(settings.effectiveGithubOwner, settings.effectiveGithubRepo) {
+            mutableStateOf("${settings.effectiveGithubOwner}/${settings.effectiveGithubRepo}")
+        }
+        AlertDialog(
+            onDismissRequest = { showGitHubConnectDialog = false },
+            title = { Text("Connect GitHub Repository") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        "Paste your public GitHub repository URL or owner/repo slug. No Personal Access Token is required—ResumeCraft AI verifies the repo and automatically links Releases & Pages.",
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                    OutlinedTextField(
+                        value = repoInput,
+                        onValueChange = { repoInput = it.take(200) },
+                        label = { Text("GitHub URL or owner/repo") },
+                        placeholder = { Text("https://github.com/username/ResumeCraftAI") },
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .testTag("github_repo_input")
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showGitHubConnectDialog = false
+                        onConnectGitHubRepo(repoInput)
+                    },
+                    modifier = Modifier.testTag("confirm_github_connect_button")
+                ) { Text("Verify & Connect") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGitHubConnectDialog = false }) { Text("Cancel") }
             }
         )
     }
