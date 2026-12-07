@@ -53,7 +53,7 @@ jobs:
           echo "version_code=$VERSION_CODE" >> "$GITHUB_OUTPUT"
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -61,22 +61,35 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Accept Android SDK Licenses & Prepare Wrapper
+        run: |
+          chmod +x gradlew
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
+
       - name: Restore Release Firebase Config (Optional Override)
         env:
           GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}
         run: |
           if [ -n "$GOOGLE_SERVICES_JSON_BASE64" ]; then
-            if ! printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 --decode > app/google-services.json.tmp 2>/dev/null; then
-              echo "::error::Secret GOOGLE_SERVICES_JSON_BASE64 is not valid Base64. Re-encode app/google-services.json or remove the secret to use the repo copy."
-              exit 1
-            fi
-            if [ ! -s app/google-services.json.tmp ] || ! grep -q '"project_info"' app/google-services.json.tmp; then
-              echo "::error::Decoded GOOGLE_SERVICES_JSON_BASE64 does not look like a valid google-services.json file."
+            TRIMMED="$(printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | sed 's/^[[:space:]]*//')"
+            if printf '%s' "$TRIMMED" | grep -q '^{'; then
+              printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" > app/google-services.json.tmp
+            elif printf '%s' "$GOOGLE_SERVICES_JSON_BASE64" | tr -d '[:space:]' | base64 --decode > app/google-services.json.tmp 2>/dev/null; then
+              true
+            else
               rm -f app/google-services.json.tmp
-              exit 1
             fi
-            mv app/google-services.json.tmp app/google-services.json
-            echo "Applied release google-services.json from GitHub Secrets."
+
+            if [ -s app/google-services.json.tmp ] && grep -q '"project_info"' app/google-services.json.tmp; then
+              mv app/google-services.json.tmp app/google-services.json
+              echo "Applied release google-services.json from GitHub Secrets."
+            else
+              rm -f app/google-services.json.tmp
+              echo "::warning::Secret GOOGLE_SERVICES_JSON_BASE64 was not valid Base64/JSON; keeping repository app/google-services.json."
+            fi
           else
             echo "Using repository app/google-services.json."
           fi
@@ -116,9 +129,6 @@ jobs:
           fi
           echo "Verified release keystore (alias: upload)."
 
-      - name: Ensure Gradle Wrapper Executable
-        run: chmod +x gradlew
-
       - name: Build Auto-Configured Signed Release APK
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/my-upload-key.jks
@@ -134,7 +144,7 @@ jobs:
           ADMOB_REWARDED_UNIT_ID: ${{ vars.ADMOB_REWARDED_UNIT_ID || secrets.ADMOB_REWARDED_UNIT_ID }}
           ADMOB_ENABLED: ${{ vars.ADMOB_ENABLED || 'true' }}
           PREMIUM_VERIFY_ENDPOINT: ${{ vars.PREMIUM_VERIFY_ENDPOINT || secrets.PREMIUM_VERIFY_ENDPOINT }}
-        run: ./gradlew :app:assembleRelease
+        run: ./gradlew :app:assembleRelease --no-daemon
 
       - name: Generate SHA-256 Checksum & Release Notes
         id: checksum

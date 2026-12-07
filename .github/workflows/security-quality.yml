@@ -27,7 +27,7 @@ jobs:
           echo "Secret pattern check passed."
 
       - name: Set up JDK 21
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '21'
@@ -35,12 +35,16 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Prepare Gradle Wrapper & Debug Keystore
+      - name: Accept Android SDK Licenses & Prepare Keystore
         run: |
           chmod +x gradlew
+          SDK_DIR="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          if [ -n "$SDK_DIR" ] && [ -x "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$SDK_DIR/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
+          fi
           if [ ! -f debug.keystore ] && [ -f debug.keystore.base64 ]; then
             tr -d '[:space:]' < debug.keystore.base64 | base64 --decode > debug.keystore
           fi
 
       - name: Android Lint & Static Quality Check
-        run: ./gradlew :app:lintDebug :app:testDebugUnitTest
+        run: ./gradlew :app:lintDebug :app:testDebugUnitTest --no-daemon
