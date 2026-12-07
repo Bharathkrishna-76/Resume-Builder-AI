@@ -1,0 +1,214 @@
+{
+  "entities": {
+    "StudentProfile": {
+      "title": "StudentProfile",
+      "description": "Authenticated student profile stored at students/{uid}. Timestamps must use FieldValue.serverTimestamp().",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the student"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Full display name"
+        },
+        "email": {
+          "type": "string",
+          "description": "Google account email address"
+        },
+        "profilePhoto": {
+          "type": "string",
+          "description": "Optional profile photo URL"
+        },
+        "accountStatus": {
+          "type": "string",
+          "enum": ["ACTIVE", "DELETION_REQUESTED"],
+          "description": "Current lifecycle status of the student account"
+        },
+        "subscriptionStatus": {
+          "type": "string",
+          "enum": ["FREE", "PREMIUM", "EXPIRED"],
+          "description": "Server-managed subscription status; client creates as FREE only"
+        },
+        "aiConsentGranted": {
+          "type": "boolean",
+          "description": "Whether the student granted consent for sending minimal resume context to AI"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "lastLoginAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last login timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp (FieldValue.serverTimestamp())"
+        }
+      },
+      "required": [
+        "uid",
+        "displayName",
+        "email",
+        "accountStatus",
+        "subscriptionStatus",
+        "createdAt",
+        "lastLoginAt",
+        "updatedAt"
+      ]
+    },
+    "ResumeDocument": {
+      "title": "ResumeDocument",
+      "description": "User-owned resume stored under students/{uid}/resumes/{resumeId}. Timestamps must use FieldValue.serverTimestamp().",
+      "type": "object",
+      "properties": {
+        "resumeId": {
+          "type": "string",
+          "description": "Unique identifier matching the Firestore document ID"
+        },
+        "ownerUid": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner"
+        },
+        "title": {
+          "type": "string",
+          "description": "User-visible title of the resume"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["STUDENT", "FRESHER", "EXPERIENCED", "IT_PROFESSIONAL", "GENERAL"],
+          "description": "Target user category"
+        },
+        "templateId": {
+          "type": "string",
+          "description": "Selected template identifier"
+        },
+        "sectionOrder": {
+          "type": "array",
+          "description": "Ordered list of resume section identifiers"
+        },
+        "personalInformation": {
+          "type": "object",
+          "description": "Contact details, links, professional summary, and objective"
+        },
+        "education": {
+          "type": "array",
+          "description": "List of education entries"
+        },
+        "experience": {
+          "type": "array",
+          "description": "List of work experience entries"
+        },
+        "internships": {
+          "type": "array",
+          "description": "List of internship entries"
+        },
+        "skills": {
+          "type": "array",
+          "description": "General skills list"
+        },
+        "technicalSkills": {
+          "type": "array",
+          "description": "Technical skills list"
+        },
+        "softSkills": {
+          "type": "array",
+          "description": "Soft skills list"
+        },
+        "projects": {
+          "type": "array",
+          "description": "List of project entries"
+        },
+        "certifications": {
+          "type": "array",
+          "description": "List of certification entries"
+        },
+        "languages": {
+          "type": "array",
+          "description": "List of language proficiency entries"
+        },
+        "achievements": {
+          "type": "array",
+          "description": "List of achievements"
+        },
+        "awards": {
+          "type": "array",
+          "description": "List of awards"
+        },
+        "volunteerExperience": {
+          "type": "array",
+          "description": "List of volunteer experience entries"
+        },
+        "references": {
+          "type": "array",
+          "description": "List of references"
+        },
+        "revision": {
+          "type": "integer",
+          "description": "Monotonically increasing revision number for conflict detection"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp (FieldValue.serverTimestamp())"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last modified timestamp (FieldValue.serverTimestamp())"
+        },
+        "lastSyncedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server last synced timestamp (FieldValue.serverTimestamp())"
+        },
+        "deletedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Optional soft-deletion server timestamp"
+        }
+      },
+      "required": [
+        "resumeId",
+        "ownerUid",
+        "title",
+        "category",
+        "templateId",
+        "sectionOrder",
+        "personalInformation",
+        "education",
+        "experience",
+        "internships",
+        "skills",
+        "technicalSkills",
+        "softSkills",
+        "projects",
+        "certifications",
+        "languages",
+        "achievements",
+        "awards",
+        "volunteerExperience",
+        "references",
+        "revision",
+        "createdAt",
+        "updatedAt",
+        "lastSyncedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/students/{uid}": {
+      "schema": { "$ref": "#/entities/StudentProfile" },
+      "description": "Authenticated student profile isolated to request.auth.uid"
+    },
+    "/students/{uid}/resumes/{resumeId}": {
+      "schema": { "$ref": "#/entities/ResumeDocument" },
+      "description": "Student-owned resume documents synced from local Room database"
+    }
+  }
+}

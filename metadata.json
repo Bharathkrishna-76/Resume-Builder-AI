@@ -1,0 +1,6 @@
+{
+  "name": "ResumeCraft AI",
+  "description": "Create Your Professional Future. Native Android ATS-friendly AI resume builder with offline-first Room storage, Firebase Firestore cloud sync, 10 templates, native PDF export, and GitHub Releases updater.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

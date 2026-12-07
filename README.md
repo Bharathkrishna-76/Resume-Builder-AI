@@ -1,11 +1,12 @@
-<div align="center">
+# ResumeCraft AI
 
-<img width="1200" height="475" alt="GHBanner" src="https://github.com/user-attachments/assets/0aa67016-6eaf-458a-adb2-6e31a0763ed6" />
+**Tagline:** *Create Your Professional Future.*
 
-  <h1>Built with AI Studio</h2>
+A native Android (Kotlin + Jetpack Compose + Material 3) ATS-friendly AI resume builder engineered with offline-first Room persistence, Firebase Firestore cloud backup, WorkManager background sync, Google Sign-In via Credential Manager, Firebase AI Logic (Gemini), 10 A4 templates, native Android `PdfDocument` export, and verified GitHub Releases APK updates.
 
-  <p>The fastest path from prompt to production with Gemini.</p>
-
-  <a href="https://aistudio.google.com/apps">Start building</a>
-
-</div>
+## Documentation
+- [Setup Guide](docs/setup.md)
+- [Direct APK Installation Guide](docs/installation.md)
+- [Release & Signing Guide](docs/release-guide.md)
+- [Landing Website](website/index.html)
+- [Firestore Security Rules](firestore.rules)

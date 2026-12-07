@@ -1,0 +1,152 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isOwner(uid) {
+      return request.auth != null && request.auth.uid == uid &&
+             uid is string && uid.size() >= 1 && uid.size() <= 128 &&
+             uid.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 &&
+             id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidStudentData(d, uid) {
+      return d.uid == uid &&
+             d.displayName is string && d.displayName.size() >= 1 && d.displayName.size() <= 120 &&
+             d.email is string && d.email.size() <= 254 &&
+             (!('profilePhoto' in d) || d.profilePhoto == null || (d.profilePhoto is string && d.profilePhoto.size() <= 1000)) &&
+             d.accountStatus in ['ACTIVE', 'DELETION_REQUESTED'] &&
+             d.subscriptionStatus in ['FREE', 'PREMIUM', 'EXPIRED'] &&
+             (!('aiConsentGranted' in d) || d.aiConsentGranted is bool) &&
+             d.createdAt is timestamp && d.createdAt <= request.time &&
+             d.lastLoginAt is timestamp && d.lastLoginAt <= request.time &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time;
+    }
+
+    function isValidResumeCore(d, uid, resumeId) {
+      return d.resumeId == resumeId &&
+             d.ownerUid == uid &&
+             d.title is string && d.title.size() >= 1 && d.title.size() <= 140 &&
+             d.category in ['STUDENT', 'FRESHER', 'EXPERIENCED', 'IT_PROFESSIONAL', 'GENERAL'] &&
+             isValidId(d.templateId) &&
+             d.sectionOrder is list && d.sectionOrder.size() <= 20 &&
+             d.personalInformation is map &&
+             d.personalInformation.keys().hasOnly([
+               'fullName', 'professionalTitle', 'email', 'phone', 'location',
+               'linkedIn', 'github', 'portfolio', 'website', 'summary', 'objective'
+             ]) &&
+             d.revision is int && d.revision >= 1 && d.revision <= 1000000 &&
+             d.createdAt is timestamp && d.createdAt <= request.time &&
+             d.updatedAt is timestamp && d.updatedAt <= request.time &&
+             d.lastSyncedAt is timestamp && d.lastSyncedAt <= request.time &&
+             (!('deletedAt' in d) || d.deletedAt == null || (d.deletedAt is timestamp && d.deletedAt <= request.time));
+    }
+
+    function isValidResumeLists(d) {
+      return d.education is list && d.education.size() <= 25 &&
+             d.experience is list && d.experience.size() <= 40 &&
+             d.internships is list && d.internships.size() <= 25 &&
+             d.skills is list && d.skills.size() <= 100 &&
+             d.technicalSkills is list && d.technicalSkills.size() <= 100 &&
+             d.softSkills is list && d.softSkills.size() <= 60 &&
+             d.projects is list && d.projects.size() <= 30 &&
+             d.certifications is list && d.certifications.size() <= 30 &&
+             d.languages is list && d.languages.size() <= 20 &&
+             d.achievements is list && d.achievements.size() <= 40 &&
+             d.awards is list && d.awards.size() <= 25 &&
+             d.volunteerExperience is list && d.volunteerExperience.size() <= 25 &&
+             d.references is list && d.references.size() <= 15;
+    }
+
+    match /students/{uid} {
+      // Strictly owner-only PII access; listing all students is forbidden
+      allow get: if isOwner(uid);
+      allow list: if false;
+
+      // Create: enforce full schema and FREE initial subscription (prevent self-granting PREMIUM)
+      allow create: if isOwner(uid) &&
+                       request.resource.data.keys().hasAll([
+                         'uid', 'displayName', 'email', 'accountStatus',
+                         'subscriptionStatus', 'createdAt', 'lastLoginAt', 'updatedAt'
+                       ]) &&
+                       request.resource.data.keys().hasOnly([
+                         'uid', 'displayName', 'email', 'profilePhoto', 'accountStatus',
+                         'subscriptionStatus', 'aiConsentGranted', 'createdAt', 'lastLoginAt', 'updatedAt'
+                       ]) &&
+                       request.resource.data.subscriptionStatus == 'FREE' &&
+                       request.resource.data.accountStatus == 'ACTIVE' &&
+                       isValidStudentData(request.resource.data, uid);
+
+      // Update: validate schema, preserve immutable fields, and forbid client subscription tampering
+      allow update: if isOwner(uid) &&
+                       isValidStudentData(request.resource.data, uid) &&
+                       request.resource.data.uid == resource.data.uid &&
+                       request.resource.data.createdAt == resource.data.createdAt &&
+                       request.resource.data.subscriptionStatus == resource.data.subscriptionStatus &&
+                       (
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                           'displayName', 'email', 'profilePhoto', 'lastLoginAt', 'updatedAt', 'aiConsentGranted'
+                         ]) ||
+                         (
+                           request.resource.data.accountStatus == 'DELETION_REQUESTED' &&
+                           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['accountStatus', 'updatedAt'])
+                         )
+                       );
+
+      allow delete: if isOwner(uid);
+
+      match /resumes/{resumeId} {
+        allow get: if isOwner(uid) && isValidId(resumeId);
+        allow list: if isOwner(uid);
+
+        allow create: if isOwner(uid) &&
+                         isValidId(resumeId) &&
+                         request.resource.data.keys().hasAll([
+                           'resumeId', 'ownerUid', 'title', 'category', 'templateId',
+                           'sectionOrder', 'personalInformation', 'education', 'experience',
+                           'internships', 'skills', 'technicalSkills', 'softSkills',
+                           'projects', 'certifications', 'languages', 'achievements',
+                           'awards', 'volunteerExperience', 'references', 'revision',
+                           'createdAt', 'updatedAt', 'lastSyncedAt'
+                         ]) &&
+                         request.resource.data.keys().hasOnly([
+                           'resumeId', 'ownerUid', 'title', 'category', 'templateId',
+                           'sectionOrder', 'personalInformation', 'education', 'experience',
+                           'internships', 'skills', 'technicalSkills', 'softSkills',
+                           'projects', 'certifications', 'languages', 'achievements',
+                           'awards', 'volunteerExperience', 'references', 'revision',
+                           'createdAt', 'updatedAt', 'lastSyncedAt', 'deletedAt'
+                         ]) &&
+                         isValidResumeCore(request.resource.data, uid, resumeId) &&
+                         isValidResumeLists(request.resource.data);
+
+        allow update: if isOwner(uid) &&
+                         isValidId(resumeId) &&
+                         isValidResumeCore(request.resource.data, uid, resumeId) &&
+                         isValidResumeLists(request.resource.data) &&
+                         request.resource.data.ownerUid == resource.data.ownerUid &&
+                         request.resource.data.resumeId == resource.data.resumeId &&
+                         request.resource.data.createdAt == resource.data.createdAt &&
+                         request.resource.data.revision >= resource.data.revision &&
+                         request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+                           'title', 'category', 'templateId', 'sectionOrder',
+                           'personalInformation', 'education', 'experience',
+                           'internships', 'skills', 'technicalSkills', 'softSkills',
+                           'projects', 'certifications', 'languages', 'achievements',
+                           'awards', 'volunteerExperience', 'references', 'revision',
+                           'updatedAt', 'lastSyncedAt', 'deletedAt'
+                         ]);
+
+        allow delete: if isOwner(uid) && isValidId(resumeId);
+      }
+    }
+  }
+}
