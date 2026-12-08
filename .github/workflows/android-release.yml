@@ -1,4 +1,4 @@
-name: Android Signed Release
+name: My Resume Signed Release
 
 on:
   push:
@@ -143,18 +143,17 @@ jobs:
           ADMOB_ENABLED: ${{ vars.ADMOB_ENABLED || 'true' }}
         run: gradle :app:assembleRelease --no-daemon
 
-      - name: Generate SHA-256 Checksum & Release Notes
+      - name: Prepare Main Signed APK & Release Notes
         id: checksum
         run: |
-          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" | head -n 1)
+          APK_PATH=$(find app/build/outputs/apk/release -name "*.apk" ! -name "*-unsigned.apk" | head -n 1)
           if [ -z "$APK_PATH" ]; then
-            echo "::error::Release APK was not found in app/build/outputs/apk/release."
+            echo "::error::Signed release APK was not found in app/build/outputs/apk/release."
             exit 1
           fi
           FINAL_APK="MyResume-${{ steps.tag.outputs.version }}.apk"
           cp "$APK_PATH" "$FINAL_APK"
           SHA256=$(sha256sum "$FINAL_APK" | awk '{print $1}')
-          echo "$SHA256  $FINAL_APK" > "${FINAL_APK}.sha256"
           echo "apk_file=$FINAL_APK" >> "$GITHUB_OUTPUT"
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
 
@@ -162,8 +161,10 @@ jobs:
           ## My Resume ${{ steps.tag.outputs.version }}
 
           **Direct Android APK Release**
+          - App: My Resume
           - versionCode: ${{ steps.tag.outputs.version_code }}
           - versionName: ${{ steps.tag.outputs.version_name }}
+          - APK: \`$FINAL_APK\`
           - SHA-256: \`$SHA256\`
           - Auto-configured for \`${{ github.repository }}\` — verify checksum and install using Android's package installer.
           EOF
@@ -172,12 +173,43 @@ jobs:
         if: always()
         run: rm -f my-upload-key.jks
 
-      - name: Publish GitHub Release
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: ${{ steps.tag.outputs.version }}
-          name: My Resume ${{ steps.tag.outputs.version }}
-          body_path: release_notes.md
-          files: |
-            ${{ steps.checksum.outputs.apk_file }}
-            ${{ steps.checksum.outputs.apk_file }}.sha256
+      - name: Publish GitHub Release (Single Main APK Only)
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.tag.outputs.version }}
+          FINAL_APK: ${{ steps.checksum.outputs.apk_file }}
+        run: |
+          set -euo pipefail
+          RELEASE_TITLE="My Resume ${TAG}"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release ${TAG} already exists — removing all previous assets so only ${FINAL_APK} is attached."
+            ASSET_IDS=$(gh api "repos/${GITHUB_REPOSITORY}/releases/tags/${TAG}" --jq '.assets[].id' || true)
+            for ASSET_ID in $ASSET_IDS; do
+              if [ -n "$ASSET_ID" ]; then
+                gh api -X DELETE "repos/${GITHUB_REPOSITORY}/releases/assets/${ASSET_ID}"
+              fi
+            done
+            gh release edit "$TAG" \
+              --title "$RELEASE_TITLE" \
+              --notes-file release_notes.md \
+              --latest
+            gh release upload "$TAG" "$FINAL_APK" --clobber
+          else
+            gh release create "$TAG" "$FINAL_APK" \
+              --target "${GITHUB_SHA}" \
+              --title "$RELEASE_TITLE" \
+              --notes-file release_notes.md \
+              --latest
+          fi
+
+          # Rename any older GitHub Release titles that still contain the previous app name
+          OLD_RELEASES=$(gh api "repos/${GITHUB_REPOSITORY}/releases" \
+            --jq '.[] | select(.name != null and (.name | test("ResumeCraft"; "i"))) | "\(.id)\t\(.tag_name)"' || true)
+          if [ -n "$OLD_RELEASES" ]; then
+            printf '%s\n' "$OLD_RELEASES" | while IFS=$'\t' read -r REL_ID REL_TAG; do
+              if [ -n "$REL_ID" ] && [ -n "$REL_TAG" ]; then
+                gh api -X PATCH "repos/${GITHUB_REPOSITORY}/releases/${REL_ID}" -f name="My Resume ${REL_TAG}" >/dev/null || true
+              fi
+            done
+          fi

@@ -1,7 +1,7 @@
 (function () {
   function detectRepository() {
     // 1. Auto-injected by .github/workflows/pages-deploy.yml (works for custom domains too)
-    const cfg = window.__RESUMECRAFT_CONFIG__ || {};
+    const cfg = window.__MY_RESUME_CONFIG__ || window.__RESUMECRAFT_CONFIG__ || {};
     if (cfg.owner && cfg.repo) {
       return { owner: String(cfg.owner).trim(), repo: String(cfg.repo).trim() };
     }
@@ -20,7 +20,7 @@
     }
 
     // 3. Fallback default
-    return { owner: "resumecraft-ai", repo: "resumecraft-android" };
+    return { owner: "my-resume", repo: "my-resume-android" };
   }
 
   const { owner: GITHUB_OWNER, repo: GITHUB_REPO } = detectRepository();
@@ -62,7 +62,13 @@
       const tag = data.tag_name || "v1.0.0";
       const htmlUrl = data.html_url || FALLBACK_RELEASES_URL;
       const apkAsset = Array.isArray(data.assets)
-        ? data.assets.find((a) => a.name && a.name.toLowerCase().endsWith(".apk"))
+        ? data.assets.find(
+            (a) =>
+              a.name &&
+              a.name.toLowerCase().startsWith("myresume") &&
+              a.name.toLowerCase().endsWith(".apk")
+          ) ||
+          data.assets.find((a) => a.name && a.name.toLowerCase().endsWith(".apk"))
         : null;
 
       if (badge) badge.textContent = tag;

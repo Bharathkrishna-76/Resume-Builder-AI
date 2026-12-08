@@ -1,10 +1,7 @@
 # Installing My Resume (Direct APK)
 
-1. Download the latest signed `.apk` and `.apk.sha256` file from the project's public **GitHub Releases** page.
-2. Verify integrity (recommended):
-   ```bash
-   sha256sum -c MyResume-v1.0.0.apk.sha256
-   ```
+1. Download the single signed `MyResume-vX.Y.Z.apk` file from the project's public **GitHub Releases** page (or the GitHub Pages download page).
+2. Verify integrity (recommended) by comparing `sha256sum MyResume-vX.Y.Z.apk` against the `SHA-256` hash listed in the release notes.
 3. Transfer or open the `.apk` on an Android 7.0+ (API 24+) device.
 4. When Android prompts for unknown sources permission, allow installation for your browser or file manager.
 5. Tap **Install** and sign in with your Google account.

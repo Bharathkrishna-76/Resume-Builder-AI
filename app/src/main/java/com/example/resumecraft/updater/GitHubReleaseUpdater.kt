@@ -246,7 +246,9 @@ class GitHubReleaseUpdater(
             val dto = api.getLatestRelease(activeOwner, activeRepo)
             val parsedVersionName = dto.tagName.removePrefix("v").trim()
             val parsedCode = extractVersionCode(dto.body, parsedVersionName)
-            val apkAsset = dto.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
+            val apkAsset = dto.assets.firstOrNull {
+                it.name.startsWith("MyResume", ignoreCase = true) && it.name.endsWith(".apk", ignoreCase = true)
+            } ?: dto.assets.firstOrNull { it.name.endsWith(".apk", ignoreCase = true) }
             val expectedSha = extractSha256FromNotes(dto.body)
 
             val releaseInfo = AppReleaseInfo(

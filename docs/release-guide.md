@@ -16,4 +16,4 @@ Never commit `.jks` or `.keystore` files to Git.
    git tag v1.0.0
    git push origin v1.0.0
    ```
-4. The `Android Signed Release` workflow builds the signed APK, generates the `.sha256` checksum, and publishes both assets to GitHub Releases.
+4. The `My Resume Signed Release` workflow builds the signed APK, embeds the SHA-256 checksum in the release notes, cleans up any stale/old assets on the tag, and publishes only the single main `MyResume-vX.Y.Z.apk` asset to GitHub Releases.

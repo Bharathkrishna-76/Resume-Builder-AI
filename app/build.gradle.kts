@@ -46,7 +46,7 @@ fun detectGitHubRepoPair(): Pair<String, String> {
       return match.groupValues[1] to match.groupValues[2]
     }
   }
-  return "resumecraft-ai" to "resumecraft-android"
+  return "my-resume" to "my-resume-android"
 }
 
 val (autoGitHubOwner, autoGitHubRepo) = detectGitHubRepoPair()

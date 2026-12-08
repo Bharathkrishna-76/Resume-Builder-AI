@@ -31,7 +31,7 @@ jobs:
           OWNER="${{ github.repository_owner }}"
           REPO="${{ github.event.repository.name }}"
           cat <<EOF > website/config.js
-          window.__RESUMECRAFT_CONFIG__ = {
+          window.__MY_RESUME_CONFIG__ = {
             owner: "${OWNER}",
             repo: "${REPO}"
           };
