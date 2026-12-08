@@ -286,7 +286,7 @@ class GitHubReleaseUpdater(
         }
 
         val updatesDir = File(context.cacheDir, "updates").apply { mkdirs() }
-        val apkFile = File(updatesDir, "ResumeCraftAI-${release.versionName}.apk")
+        val apkFile = File(updatesDir, "MyResume-${release.versionName}.apk")
 
         try {
             emit(ApkDownloadState.Downloading(0))

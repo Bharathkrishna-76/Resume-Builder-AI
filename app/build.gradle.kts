@@ -57,6 +57,7 @@ val resolvedGitHubRepo = resolveConfig("GITHUB_REPO", autoGitHubRepo)
 val testAdMobAppId = "ca-app-pub-3940256099942544~3347511713"
 val testAdMobBannerId = "ca-app-pub-3940256099942544/6300978111"
 val testAdMobNativeId = "ca-app-pub-3940256099942544/2247696110"
+val testAdMobInterstitialId = "ca-app-pub-3940256099942544/1033173712"
 val testAdMobRewardedId = "ca-app-pub-3940256099942544/5224354917"
 
 val resolvedAdMobAppId = resolveConfig("ADMOB_APP_ID", testAdMobAppId)
@@ -65,10 +66,11 @@ val resolvedAdMobBannerId = resolveConfig("ADMOB_BANNER_UNIT_ID", testAdMobBanne
   .takeIf { Regex("""^ca-app-pub-\d{16}/\d{10}$""").matches(it) } ?: testAdMobBannerId
 val resolvedAdMobNativeId = resolveConfig("ADMOB_NATIVE_UNIT_ID", testAdMobNativeId)
   .takeIf { Regex("""^ca-app-pub-\d{16}/\d{10}$""").matches(it) } ?: testAdMobNativeId
+val resolvedAdMobInterstitialId = resolveConfig("ADMOB_INTERSTITIAL_UNIT_ID", testAdMobInterstitialId)
+  .takeIf { Regex("""^ca-app-pub-\d{16}/\d{10}$""").matches(it) } ?: testAdMobInterstitialId
 val resolvedAdMobRewardedId = resolveConfig("ADMOB_REWARDED_UNIT_ID", testAdMobRewardedId)
   .takeIf { Regex("""^ca-app-pub-\d{16}/\d{10}$""").matches(it) } ?: testAdMobRewardedId
 val resolvedAdMobEnabled = resolveConfig("ADMOB_ENABLED", "true").equals("true", ignoreCase = true)
-val resolvedPremiumEndpoint = resolveConfig("PREMIUM_VERIFY_ENDPOINT", "")
 
 fun String.escapeBuildConfig(): String = replace("\\", "\\\\").replace("\"", "\\\"")
 
@@ -90,9 +92,9 @@ android {
     buildConfigField("String", "ADMOB_APP_ID", "\"${resolvedAdMobAppId.escapeBuildConfig()}\"")
     buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"${resolvedAdMobBannerId.escapeBuildConfig()}\"")
     buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"${resolvedAdMobNativeId.escapeBuildConfig()}\"")
+    buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", "\"${resolvedAdMobInterstitialId.escapeBuildConfig()}\"")
     buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"${resolvedAdMobRewardedId.escapeBuildConfig()}\"")
     buildConfigField("boolean", "ADMOB_ENABLED", resolvedAdMobEnabled.toString())
-    buildConfigField("String", "PREMIUM_VERIFY_ENDPOINT", "\"${resolvedPremiumEndpoint.escapeBuildConfig()}\"")
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
   }
@@ -130,6 +132,7 @@ android {
       buildConfigField("String", "ADMOB_APP_ID", "\"$testAdMobAppId\"")
       buildConfigField("String", "ADMOB_BANNER_UNIT_ID", "\"$testAdMobBannerId\"")
       buildConfigField("String", "ADMOB_NATIVE_UNIT_ID", "\"$testAdMobNativeId\"")
+      buildConfigField("String", "ADMOB_INTERSTITIAL_UNIT_ID", "\"$testAdMobInterstitialId\"")
       buildConfigField("String", "ADMOB_REWARDED_UNIT_ID", "\"$testAdMobRewardedId\"")
       // Do not remove or modify this signingConfig assignment. It is necessary for Android apps in
       // AI Studio.
@@ -189,14 +192,14 @@ dependencies {
   implementation(libs.androidx.work.runtime.ktx)
   implementation(libs.coil.compose)
   implementation(libs.converter.moshi)
-  implementation(libs.firebase.ai)
+  // implementation(libs.firebase.ai)
   implementation(libs.firebase.firestore)
   implementation(libs.firebase.auth)
   implementation(libs.androidx.credentials)
   implementation(libs.androidx.credentials.play.services)
   implementation(libs.googleid)
-  implementation(libs.firebase.appcheck.recaptcha)
-  implementation(libs.firebase.appcheck.debug)
+  // implementation(libs.firebase.appcheck.recaptcha)
+  // implementation(libs.firebase.appcheck.debug)
   implementation(libs.play.services.ads)
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)

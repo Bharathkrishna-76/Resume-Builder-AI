@@ -138,9 +138,9 @@ jobs:
           ADMOB_APP_ID: ${{ vars.ADMOB_APP_ID || secrets.ADMOB_APP_ID }}
           ADMOB_BANNER_UNIT_ID: ${{ vars.ADMOB_BANNER_UNIT_ID || secrets.ADMOB_BANNER_UNIT_ID }}
           ADMOB_NATIVE_UNIT_ID: ${{ vars.ADMOB_NATIVE_UNIT_ID || secrets.ADMOB_NATIVE_UNIT_ID }}
+          ADMOB_INTERSTITIAL_UNIT_ID: ${{ vars.ADMOB_INTERSTITIAL_UNIT_ID || secrets.ADMOB_INTERSTITIAL_UNIT_ID }}
           ADMOB_REWARDED_UNIT_ID: ${{ vars.ADMOB_REWARDED_UNIT_ID || secrets.ADMOB_REWARDED_UNIT_ID }}
           ADMOB_ENABLED: ${{ vars.ADMOB_ENABLED || 'true' }}
-          PREMIUM_VERIFY_ENDPOINT: ${{ vars.PREMIUM_VERIFY_ENDPOINT || secrets.PREMIUM_VERIFY_ENDPOINT }}
         run: gradle :app:assembleRelease --no-daemon
 
       - name: Generate SHA-256 Checksum & Release Notes
@@ -151,7 +151,7 @@ jobs:
             echo "::error::Release APK was not found in app/build/outputs/apk/release."
             exit 1
           fi
-          FINAL_APK="ResumeCraftAI-${{ steps.tag.outputs.version }}.apk"
+          FINAL_APK="MyResume-${{ steps.tag.outputs.version }}.apk"
           cp "$APK_PATH" "$FINAL_APK"
           SHA256=$(sha256sum "$FINAL_APK" | awk '{print $1}')
           echo "$SHA256  $FINAL_APK" > "${FINAL_APK}.sha256"
@@ -159,7 +159,7 @@ jobs:
           echo "sha256=$SHA256" >> "$GITHUB_OUTPUT"
 
           cat <<EOF > release_notes.md
-          ## ResumeCraft AI ${{ steps.tag.outputs.version }}
+          ## My Resume ${{ steps.tag.outputs.version }}
 
           **Direct Android APK Release**
           - versionCode: ${{ steps.tag.outputs.version_code }}
@@ -176,7 +176,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ steps.tag.outputs.version }}
-          name: ResumeCraft AI ${{ steps.tag.outputs.version }}
+          name: My Resume ${{ steps.tag.outputs.version }}
           body_path: release_notes.md
           files: |
             ${{ steps.checksum.outputs.apk_file }}

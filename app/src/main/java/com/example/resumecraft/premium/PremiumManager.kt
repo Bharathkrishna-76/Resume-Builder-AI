@@ -1,104 +1,61 @@
 package com.example.resumecraft.premium
 
-import com.example.BuildConfig
-import com.example.resumecraft.data.remote.RemoteResumeDataSource
-import com.example.resumecraft.domain.model.SubscriptionStatus
-import kotlinx.coroutines.CancellationException
+import com.example.resumecraft.domain.model.ResumeTemplate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 
-sealed interface PremiumEntitlementState {
-    data object Free : PremiumEntitlementState
-    data class ActivePremium(val expiresAtMillis: Long? = null, val source: String) : PremiumEntitlementState
-    data class Expired(val expiredAtMillis: Long? = null) : PremiumEntitlementState
-    data class VerificationFailed(val reason: String) : PremiumEntitlementState
+enum class AdAccessAction(val label: String) {
+    RESUME_VIEW("Resume Preview"),
+    RESUME_DOWNLOAD("PDF Export"),
+    PRO_TEMPLATE("Pro Template")
 }
 
-enum class PremiumFeature {
-    PREMIUM_TEMPLATES,
-    ADVANCED_AI_COMPARISON,
-    LINKEDIN_SUMMARY_AI,
-    EXTENDED_AI_QUOTA,
-    CUSTOM_EXPORT_STYLES
-}
+data class AdUnlockEvent(
+    val action: AdAccessAction,
+    val itemLabel: String,
+    val unlockedAtMillis: Long = System.currentTimeMillis()
+)
 
-interface ExternalEntitlementVerifier {
-    suspend fun verifyEntitlement(uid: String): Result<PremiumEntitlementState>
-}
+data class RewardedAccessUiState(
+    val totalAdsCompletedThisSession: Int = 0,
+    val resumeViewsWithAd: Int = 0,
+    val resumeDownloadsWithAd: Int = 0,
+    val proTemplatesUnlocked: Int = 0,
+    val lastEvent: AdUnlockEvent? = null
+)
 
 /**
- * Trusted server-verified entitlement checker.
- * Reads server-managed `subscriptionStatus` from Firestore (which security rules forbid
- * the client from mutating) and supports an optional external payment webhook verification backend.
- * Never trusts a local boolean as proof of payment.
+ * Manages 100% ad-supported access across My Resume.
+ *
+ * There are zero payments, subscriptions, or paid plans anywhere in My Resume:
+ * - Every Resume View / Preview plays an AdMob ad.
+ * - Every Resume Download / Save / Share / Print plays an AdMob ad.
+ * - Every Pro template unlocks per-use after watching a short rewarded ad.
  */
-class ServerBackedEntitlementVerifier(
-    private val remoteDataSource: RemoteResumeDataSource,
-    private val externalEndpoint: String = BuildConfig.PREMIUM_VERIFY_ENDPOINT
-) : ExternalEntitlementVerifier {
+class RewardedAccessManager {
 
-    val isExternalPaymentConfigured: Boolean
-        get() = externalEndpoint.isNotBlank()
+    private val _accessState = MutableStateFlow(RewardedAccessUiState())
+    val accessState: StateFlow<RewardedAccessUiState> = _accessState.asStateFlow()
 
-    override suspend fun verifyEntitlement(uid: String): Result<PremiumEntitlementState> {
-        if (uid.isBlank()) {
-            return Result.failure(IllegalArgumentException("Authenticated UID required for entitlement verification."))
-        }
-        return try {
-            val profileResult = remoteDataSource.fetchStudentProfile(uid)
-            val profile = profileResult.getOrElse { error ->
-                return Result.failure(error)
-            }
-            val state = when (profile?.subscriptionStatus) {
-                SubscriptionStatus.PREMIUM -> PremiumEntitlementState.ActivePremium(
-                    source = "Firestore Verified Entitlement"
-                )
-                SubscriptionStatus.EXPIRED -> PremiumEntitlementState.Expired()
-                else -> PremiumEntitlementState.Free
-            }
-            Result.success(state)
-        } catch (e: CancellationException) {
-            throw e
-        } catch (e: Exception) {
-            Result.failure(e)
-        }
-    }
-}
+    fun requiresAdForTemplate(template: ResumeTemplate): Boolean = template.isPremium
 
-class PremiumManager(
-    private val verifier: ExternalEntitlementVerifier,
-    private val isPaymentProviderConfigured: Boolean = BuildConfig.PREMIUM_VERIFY_ENDPOINT.isNotBlank()
-) {
-    private val _entitlementState = MutableStateFlow<PremiumEntitlementState>(PremiumEntitlementState.Free)
-    val entitlementState: StateFlow<PremiumEntitlementState> = _entitlementState.asStateFlow()
-
-    val hasActivePremium: Boolean
-        get() = _entitlementState.value is PremiumEntitlementState.ActivePremium
-
-    val externalCheckoutReady: Boolean
-        get() = isPaymentProviderConfigured
-
-    fun canAccess(feature: PremiumFeature): Boolean = when (feature) {
-        PremiumFeature.PREMIUM_TEMPLATES,
-        PremiumFeature.ADVANCED_AI_COMPARISON,
-        PremiumFeature.LINKEDIN_SUMMARY_AI,
-        PremiumFeature.EXTENDED_AI_QUOTA,
-        PremiumFeature.CUSTOM_EXPORT_STYLES -> hasActivePremium
-    }
-
-    suspend fun refreshEntitlement(uid: String): PremiumEntitlementState {
-        val result = verifier.verifyEntitlement(uid)
-        val next = result.getOrElse { error ->
-            PremiumEntitlementState.VerificationFailed(
-                error.localizedMessage ?: "Unable to verify subscription status right now."
+    fun recordAdAccess(action: AdAccessAction, itemLabel: String): AdUnlockEvent {
+        val event = AdUnlockEvent(action = action, itemLabel = itemLabel)
+        _accessState.update { current ->
+            current.copy(
+                totalAdsCompletedThisSession = current.totalAdsCompletedThisSession + 1,
+                resumeViewsWithAd = current.resumeViewsWithAd + if (action == AdAccessAction.RESUME_VIEW) 1 else 0,
+                resumeDownloadsWithAd = current.resumeDownloadsWithAd + if (action == AdAccessAction.RESUME_DOWNLOAD) 1 else 0,
+                proTemplatesUnlocked = current.proTemplatesUnlocked + if (action == AdAccessAction.PRO_TEMPLATE) 1 else 0,
+                lastEvent = event
             )
         }
-        _entitlementState.value = next
-        return next
+        return event
     }
 
     fun resetOnSignOut() {
-        _entitlementState.value = PremiumEntitlementState.Free
+        _accessState.value = RewardedAccessUiState()
     }
 }

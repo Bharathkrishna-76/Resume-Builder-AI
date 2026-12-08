@@ -21,29 +21,27 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.CloudSync
 import androidx.compose.material.icons.filled.Description
-import androidx.compose.material.icons.filled.EditNote
-import androidx.compose.material.icons.filled.FindInPage
-import androidx.compose.material.icons.filled.Palette
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.PlayCircleOutline
 import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.WorkspacePremium
+import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -64,130 +62,97 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.R
 import com.example.resumecraft.ads.AdMobManager
-import com.example.resumecraft.ai.AiFeatureType
+import com.example.resumecraft.ads.ResumeCraftBannerAd
 import com.example.resumecraft.domain.model.ResumeCategory
 import com.example.resumecraft.domain.model.ResumeDocument
 import com.example.resumecraft.domain.model.StudentProfile
-import com.example.resumecraft.domain.model.SyncStatus
 import com.example.resumecraft.domain.model.TemplateCatalog
-import com.example.resumecraft.premium.PremiumEntitlementState
-import com.example.resumecraft.ui.components.AdMobBannerSlot
 import com.example.resumecraft.ui.viewmodel.SyncUiState
 
 @Composable
 fun DashboardScreen(
-    profile: StudentProfile,
+    profile: StudentProfile?,
     resumes: List<ResumeDocument>,
     syncState: SyncUiState,
-    premiumState: PremiumEntitlementState,
     adMobManager: AdMobManager,
     personalizedAdsConsent: Boolean,
     onCreateResume: (title: String, category: ResumeCategory) -> Unit,
     onOpenResume: (String) -> Unit,
-    onNavigateMyResumes: () -> Unit,
+    onPreviewResume: (String) -> Unit,
+    onNavigateResumes: () -> Unit,
     onNavigateTemplates: () -> Unit,
-    onNavigateAiFeature: (AiFeatureType) -> Unit,
     onNavigateProfile: () -> Unit,
     onSyncNow: () -> Unit
 ) {
     var showCreateDialog by remember { mutableStateOf(false) }
-    val isPremium = premiumState is PremiumEntitlementState.ActivePremium
 
     LazyColumn(
         modifier = Modifier
             .fillMaxSize()
-            .testTag("dashboard_screen"),
-        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+            .background(MaterialTheme.colorScheme.background),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        // 1. Greeting and Profile Header
+        // Greeting + Sync bar
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    modifier = Modifier.weight(1f)
-                ) {
-                    if (!profile.profilePhoto.isNullOrBlank()) {
-                        AsyncImage(
-                            model = profile.profilePhoto,
-                            contentDescription = "Profile photo",
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clip(CircleShape)
-                                .clickable { onNavigateProfile() },
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Surface(
-                            modifier = Modifier
-                                .size(46.dp)
-                                .clickable { onNavigateProfile() },
-                            shape = CircleShape,
-                            color = MaterialTheme.colorScheme.primaryContainer
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = profile.displayName.take(1).uppercase().ifBlank { "S" },
-                                    style = MaterialTheme.typography.titleLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
-                        }
-                    }
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column {
-                        Text(
-                            text = "Welcome back,",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        Text(
-                            text = profile.displayName.ifBlank { "Student" },
-                            style = MaterialTheme.typography.titleLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = "My Resume",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
+                    Text(
+                        text = "Hello, ${profile?.displayName?.substringBefore(" ")?.ifBlank { "there" } ?: "there"}",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(
-                        onClick = onSyncNow,
-                        modifier = Modifier.testTag("dashboard_sync_button")
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = MaterialTheme.colorScheme.secondaryContainer,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(999.dp))
+                        .clickable(enabled = !syncState.isSyncing, onClick = onSyncNow)
+                        .testTag("dashboard_sync_pill")
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
                         if (syncState.isSyncing) {
                             CircularProgressIndicator(
-                                modifier = Modifier.size(20.dp),
+                                modifier = Modifier.size(14.dp),
                                 strokeWidth = 2.dp
                             )
                         } else {
                             Icon(
                                 imageVector = Icons.Filled.CloudDone,
-                                contentDescription = "Sync resumes to cloud",
-                                tint = MaterialTheme.colorScheme.primary
+                                contentDescription = "Sync status",
+                                tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.size(16.dp)
                             )
                         }
-                    }
-                    IconButton(
-                        onClick = onNavigateProfile,
-                        modifier = Modifier.testTag("dashboard_settings_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.Filled.Settings,
-                            contentDescription = "Open settings and profile"
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (syncState.isSyncing) "Syncing" else "Sync",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
                         )
                     }
                 }
             }
         }
 
-        // 2. Hero Card — Create New Resume
+        // Hero Banner
         item {
             Card(
                 modifier = Modifier.fillMaxWidth(),
@@ -197,66 +162,63 @@ fun DashboardScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(180.dp)
+                        .height(178.dp)
                 ) {
                     Image(
                         painter = painterResource(id = R.drawable.img_hero_banner_1796627168177),
-                        contentDescription = "ResumeCraft career workspace banner",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        contentDescription = "My Resume workspace banner",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
                     )
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
                             .background(
                                 Brush.horizontalGradient(
-                                    listOf(
-                                        Color(0xEE0F172A),
-                                        Color(0xBB0F172A),
-                                        Color(0x550F172A)
+                                    colors = listOf(
+                                        Color(0xE60F172A),
+                                        Color(0xBF0F172A),
+                                        Color(0x660F172A)
                                     )
                                 )
                             )
-                            .padding(20.dp)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(20.dp),
+                        verticalArrangement = Arrangement.SpaceBetween
                     ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize(),
-                            verticalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Column {
-                                Text(
-                                    text = "ResumeCraft AI",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = Color(0xFF5EEAD4)
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "Create Your Professional Future.",
-                                    style = MaterialTheme.typography.headlineSmall,
-                                    color = Color.White
-                                )
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text(
-                                    text = "${resumes.size} resume(s) stored locally • Offline-ready & cloud synced",
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = Color(0xFFCBD5E1)
-                                )
-                            }
+                        Column {
+                            Text(
+                                text = "Build an Interview-Ready Resume",
+                                style = MaterialTheme.typography.titleLarge,
+                                color = Color.White,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Spacer(modifier = Modifier.height(4.dp))
+                            Text(
+                                text = "10 distinct A4 layouts, pre-written career phrases & instant PDF export.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFE2E8F0)
+                            )
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             Button(
                                 onClick = { showCreateDialog = true },
-                                modifier = Modifier.testTag("create_new_resume_button"),
-                                shape = RoundedCornerShape(12.dp),
-                                colors = ButtonDefaults.buttonColors(
-                                    containerColor = Color(0xFF14B8A6),
-                                    contentColor = Color(0xFF0F172A)
-                                )
+                                modifier = Modifier.testTag("dashboard_create_resume_button"),
+                                shape = RoundedCornerShape(12.dp)
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(
-                                    text = "Create New Resume",
-                                    fontWeight = FontWeight.Bold
-                                )
+                                Text("Create Resume")
+                            }
+                            OutlinedButton(
+                                onClick = onNavigateTemplates,
+                                shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color.White.copy(alpha = 0.7f))
+                            ) {
+                                Text("10 Layouts", color = Color.White)
                             }
                         }
                     }
@@ -264,27 +226,111 @@ fun DashboardScreen(
             }
         }
 
-        // Sync status pill if present
-        if (!syncState.statusBanner.isNullOrBlank()) {
-            item {
-                Surface(
-                    shape = RoundedCornerShape(12.dp),
-                    color = MaterialTheme.colorScheme.surfaceVariant,
-                    modifier = Modifier.fillMaxWidth()
+        // Quick Actions (2x2 clean grid — zero AI)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text("Quick Actions", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                    QuickActionTile(
+                        title = "My Resumes",
+                        subtitle = "${resumes.size} saved",
+                        icon = Icons.Filled.Description,
+                        containerColor = MaterialTheme.colorScheme.primaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_action_resumes"),
+                        onClick = onNavigateResumes
+                    )
+                    QuickActionTile(
+                        title = "10 Unique Layouts",
+                        subtitle = "Serif, Timeline, 2-Col",
+                        icon = Icons.Filled.GridView,
+                        containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_action_templates"),
+                        onClick = onNavigateTemplates
+                    )
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    val latest = resumes.firstOrNull()
+                    QuickActionTile(
+                        title = "Preview Latest PDF",
+                        subtitle = latest?.title?.take(18) ?: "Create one first",
+                        icon = Icons.Filled.PictureAsPdf,
+                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                        contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_action_preview_pdf"),
+                        onClick = {
+                            if (latest != null) {
+                                onPreviewResume(latest.resumeId)
+                            } else {
+                                showCreateDialog = true
+                            }
+                        }
+                    )
+                    QuickActionTile(
+                        title = "Sync & Settings",
+                        subtitle = "Theme, Backup & Updates",
+                        icon = Icons.Filled.Settings,
+                        containerColor = MaterialTheme.colorScheme.surfaceVariant,
+                        contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier
+                            .weight(1f)
+                            .testTag("quick_action_settings"),
+                        onClick = onNavigateProfile
+                    )
+                }
+            }
+        }
+
+        // Ad-Supported Access info card (Zero Payments)
+        item {
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(16.dp),
+                colors = CardDefaults.cardColors(
+                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.5f)
+                )
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.secondary),
+                        contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Filled.CloudSync,
+                            Icons.Filled.PlayCircleOutline,
                             contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(18.dp)
+                            tint = MaterialTheme.colorScheme.onSecondary
                         )
-                        Spacer(modifier = Modifier.width(8.dp))
+                    }
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = syncState.statusBanner,
+                            text = "100% Free — Zero Payments",
+                            style = MaterialTheme.typography.titleSmall,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Text(
+                            text = "All 10 layouts, PDF previews, and exports are ad-supported. No subscriptions or fees ever.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -293,107 +339,16 @@ fun DashboardScreen(
             }
         }
 
-        // 3-7. Core Productivity & AI Tools Bento Grid
-        item {
-            Text(
-                text = "Career Workspace",
-                style = MaterialTheme.typography.titleLarge
-            )
-            Spacer(modifier = Modifier.height(10.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DashboardToolCard(
-                        icon = Icons.Filled.Description,
-                        title = "My Resumes",
-                        subtitle = "${resumes.size} saved",
-                        accent = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tool_my_resumes"),
-                        onClick = onNavigateMyResumes
-                    )
-                    DashboardToolCard(
-                        icon = Icons.Filled.AutoAwesome,
-                        title = "AI Assistant",
-                        subtitle = "15 smart tools",
-                        accent = Color(0xFF0284C7),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tool_ai_assistant"),
-                        onClick = { onNavigateAiFeature(AiFeatureType.PROFESSIONAL_SUMMARY) }
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DashboardToolCard(
-                        icon = Icons.Filled.Palette,
-                        title = "Templates",
-                        subtitle = "10 A4 designs",
-                        accent = Color(0xFF7C3AED),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tool_templates"),
-                        onClick = onNavigateTemplates
-                    )
-                    DashboardToolCard(
-                        icon = Icons.AutoMirrored.Filled.Article,
-                        title = "Cover Letter",
-                        subtitle = "Tailored draft",
-                        accent = Color(0xFF059669),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tool_cover_letter"),
-                        onClick = { onNavigateAiFeature(AiFeatureType.COVER_LETTER) }
-                    )
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    DashboardToolCard(
-                        icon = Icons.Filled.FindInPage,
-                        title = "JD Analyzer",
-                        subtitle = "ATS keywords",
-                        accent = Color(0xFFD97706),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tool_jd_analyzer"),
-                        onClick = { onNavigateAiFeature(AiFeatureType.ANALYZE_JOB_DESCRIPTION) }
-                    )
-                    DashboardToolCard(
-                        icon = Icons.Filled.Settings,
-                        title = "Settings",
-                        subtitle = "Sync & updates",
-                        accent = MaterialTheme.colorScheme.secondary,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("tool_settings"),
-                        onClick = onNavigateProfile
-                    )
-                }
-            }
-        }
-
-        // 8. Recently Edited Resumes
+        // Recent Resumes
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = "Recently Edited",
-                    style = MaterialTheme.typography.titleLarge
-                )
+                Text("Recent Resumes", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
                 if (resumes.isNotEmpty()) {
-                    TextButton(onClick = onNavigateMyResumes) {
-                        Text("View All")
-                    }
+                    TextButton(onClick = onNavigateResumes) { Text("View All") }
                 }
             }
         }
@@ -404,244 +359,197 @@ fun DashboardScreen(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(18.dp),
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.35f))
                 ) {
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(22.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
+                            .padding(20.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Icon(
-                            imageVector = Icons.Filled.EditNote,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.size(40.dp)
+                        Image(
+                            painter = painterResource(id = R.drawable.ic_resumecraft_logo_1796627167702),
+                            contentDescription = "No resumes yet",
+                            modifier = Modifier
+                                .size(96.dp)
+                                .clip(RoundedCornerShape(18.dp)),
+                            contentScale = ContentScale.Crop
                         )
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Text("Create Your First Resume", style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "Start your first ATS-friendly resume",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Spacer(modifier = Modifier.height(4.dp))
-                        Text(
-                            text = "Choose Student, Fresher, IT, or Experienced category. Your edits autosave offline immediately.",
+                            text = "Start with pre-written Career Objectives, Summaries, and Skill Packs — works offline too.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
-                        Spacer(modifier = Modifier.height(14.dp))
                         Button(onClick = { showCreateDialog = true }) {
-                            Text("Create Resume")
+                            Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Start Building")
                         }
                     }
                 }
             }
         } else {
-            items(resumes.take(3), key = { it.resumeId }) { resume ->
-                RecentResumeCard(
-                    resume = resume,
-                    onClick = { onOpenResume(resume.resumeId) }
-                )
-            }
-        }
-
-        // 9. Premium Features Card
-        item {
-            Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onNavigateProfile() },
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.65f)
-                ),
-                border = BorderStroke(1.dp, Color(0xFFD97706).copy(alpha = 0.45f))
-            ) {
-                Row(
-                    modifier = Modifier.padding(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
+            items(resumes.take(4), key = { it.resumeId }) { resume ->
+                val template = remember(resume.templateId) { TemplateCatalog.byId(resume.templateId) }
+                val completion = resume.completionPercent()
+                Card(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onOpenResume(resume.resumeId) },
+                    shape = RoundedCornerShape(16.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
                 ) {
-                    Surface(
-                        color = Color(0xFFD97706).copy(alpha = 0.18f),
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.size(48.dp)
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(
-                                imageVector = Icons.Filled.WorkspacePremium,
-                                contentDescription = "Premium Features",
-                                tint = Color(0xFFB45309),
-                                modifier = Modifier.size(26.dp)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = resume.title,
+                                    style = MaterialTheme.typography.titleMedium,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(
+                                    text = "${resume.category.displayName} • ${template.name}",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Row {
+                                IconButton(
+                                    onClick = { onOpenResume(resume.resumeId) },
+                                    modifier = Modifier.testTag("dashboard_edit_${resume.resumeId}")
+                                ) {
+                                    Icon(Icons.Filled.Edit, contentDescription = "Edit resume")
+                                }
+                                IconButton(
+                                    onClick = { onPreviewResume(resume.resumeId) },
+                                    modifier = Modifier.testTag("dashboard_preview_${resume.resumeId}")
+                                ) {
+                                    Icon(
+                                        Icons.Filled.PictureAsPdf,
+                                        contentDescription = "View Resume PDF",
+                                        tint = MaterialTheme.colorScheme.primary
+                                    )
+                                }
+                            }
+                        }
+                        LinearProgressIndicator(
+                            progress = { completion / 100f },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(999.dp))
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text(
+                                text = "$completion% complete",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                            Text(
+                                text = template.layoutStyle.shortBadge,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary
                             )
                         }
-                    }
-                    Spacer(modifier = Modifier.width(14.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = if (isPremium) "ResumeCraft Premium Active" else "Explore Premium Features",
-                            style = MaterialTheme.typography.titleMedium
-                        )
-                        Text(
-                            text = if (isPremium) {
-                                "All 10 templates, deep JD comparison, and expanded AI limits unlocked."
-                            } else {
-                                "Unlock 5 executive/developer templates, LinkedIn AI, and extended AI quota."
-                            },
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
                     }
                 }
             }
         }
 
-        // Non-intrusive AdMob banner strictly on Home Dashboard (never inside editor/PDF/auth)
+        // Non-intrusive AdMob Banner on Dashboard
         item {
-            AdMobBannerSlot(
-                adMobManager = adMobManager,
-                personalizedConsentGranted = personalizedAdsConsent,
-                isPremiumUser = isPremium
-            )
-            Spacer(modifier = Modifier.height(8.dp))
+            Card(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(14.dp),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+            ) {
+                Column(
+                    modifier = Modifier.padding(10.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "Sponsored",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                    ResumeCraftBannerAd(
+                        adMobManager = adMobManager,
+                        personalizedConsentGranted = personalizedAdsConsent
+                    )
+                }
+            }
         }
     }
 
     if (showCreateDialog) {
-        CreateResumeCategoryDialog(
+        CreateResumeModal(
             onDismiss = { showCreateDialog = false },
-            onConfirm = { title, category ->
+            onCreate = { title, cat ->
                 showCreateDialog = false
-                onCreateResume(title, category)
+                onCreateResume(title, cat)
             }
         )
     }
 }
 
 @Composable
-private fun DashboardToolCard(
-    icon: ImageVector,
+private fun QuickActionTile(
     title: String,
     subtitle: String,
-    accent: Color,
+    icon: ImageVector,
+    containerColor: Color,
+    contentColor: Color,
     modifier: Modifier = Modifier,
     onClick: () -> Unit
 ) {
     Card(
         modifier = modifier.clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
+        colors = CardDefaults.cardColors(containerColor = containerColor)
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(14.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            Surface(
-                color = accent.copy(alpha = 0.14f),
-                shape = RoundedCornerShape(12.dp),
-                modifier = Modifier.size(40.dp)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = title,
-                        tint = accent,
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(10.dp))
+            Icon(
+                imageVector = icon,
+                contentDescription = title,
+                tint = contentColor,
+                modifier = Modifier.size(24.dp)
+            )
             Column {
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleSmall,
+                    color = contentColor,
+                    fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = subtitle,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = contentColor.copy(alpha = 0.82f),
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
             }
         }
-    }
-}
-
-@Composable
-private fun RecentResumeCard(
-    resume: ResumeDocument,
-    onClick: () -> Unit
-) {
-    val template = TemplateCatalog.byId(resume.templateId)
-    val completion = resume.completionPercent()
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outline.copy(alpha = 0.4f))
-    ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = resume.title,
-                        style = MaterialTheme.typography.titleMedium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = "${resume.category.displayName} • ${template.name}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-                SyncStatusChip(status = resume.syncStatus)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            LinearProgressIndicator(
-                progress = { completion / 100f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp)
-                    .clip(RoundedCornerShape(4.dp))
-            )
-            Spacer(modifier = Modifier.height(4.dp))
-            Text(
-                text = "$completion% profile completeness",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
-    }
-}
-
-@Composable
-fun SyncStatusChip(status: SyncStatus) {
-    val (label, bg, fg) = when (status) {
-        SyncStatus.SYNCED -> Triple("Synced", MaterialTheme.colorScheme.primaryContainer, MaterialTheme.colorScheme.onPrimaryContainer)
-        SyncStatus.PENDING_UPLOAD -> Triple("Pending Sync", MaterialTheme.colorScheme.surfaceVariant, MaterialTheme.colorScheme.onSurfaceVariant)
-        SyncStatus.PENDING_DELETE -> Triple("Deleting", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-        SyncStatus.CONFLICT -> Triple("Conflict", MaterialTheme.colorScheme.errorContainer, MaterialTheme.colorScheme.onErrorContainer)
-        SyncStatus.FAILED -> Triple("Retry Queued", MaterialTheme.colorScheme.secondaryContainer, MaterialTheme.colorScheme.onSecondaryContainer)
-    }
-    Surface(color = bg, shape = RoundedCornerShape(999.dp)) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = fg,
-            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-        )
     }
 }
 
@@ -649,6 +557,56 @@ fun SyncStatusChip(status: SyncStatus) {
 fun CreateResumeCategoryDialog(
     onDismiss: () -> Unit,
     onConfirm: (title: String, category: ResumeCategory) -> Unit
+) {
+    CreateResumeModal(onDismiss = onDismiss, onCreate = onConfirm)
+}
+
+@Composable
+fun SyncStatusChip(status: com.example.resumecraft.domain.model.SyncStatus) {
+    val (label, bg, fg) = when (status) {
+        com.example.resumecraft.domain.model.SyncStatus.SYNCED -> Triple(
+            "Synced",
+            MaterialTheme.colorScheme.primaryContainer,
+            MaterialTheme.colorScheme.onPrimaryContainer
+        )
+        com.example.resumecraft.domain.model.SyncStatus.PENDING_UPLOAD -> Triple(
+            "Pending Sync",
+            MaterialTheme.colorScheme.secondaryContainer,
+            MaterialTheme.colorScheme.onSecondaryContainer
+        )
+        com.example.resumecraft.domain.model.SyncStatus.PENDING_DELETE -> Triple(
+            "Deleting",
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer
+        )
+        com.example.resumecraft.domain.model.SyncStatus.CONFLICT -> Triple(
+            "Conflict",
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer
+        )
+        com.example.resumecraft.domain.model.SyncStatus.FAILED -> Triple(
+            "Retry Sync",
+            MaterialTheme.colorScheme.errorContainer,
+            MaterialTheme.colorScheme.onErrorContainer
+        )
+    }
+    Surface(
+        shape = RoundedCornerShape(999.dp),
+        color = bg
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = fg,
+            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+        )
+    }
+}
+
+@Composable
+fun CreateResumeModal(
+    onDismiss: () -> Unit,
+    onCreate: (title: String, category: ResumeCategory) -> Unit
 ) {
     var title by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf(ResumeCategory.STUDENT) }
@@ -660,54 +618,30 @@ fun CreateResumeCategoryDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 OutlinedTextField(
                     value = title,
-                    onValueChange = { title = it.take(140) },
+                    onValueChange = { title = it },
                     label = { Text("Resume Title") },
-                    placeholder = { Text("e.g., Software Engineer 2026") },
+                    placeholder = { Text("e.g., Software Developer Resume") },
                     singleLine = true,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .testTag("create_resume_title_input")
+                    modifier = Modifier.fillMaxWidth()
                 )
-                Text(
-                    text = "Select Target Category",
-                    style = MaterialTheme.typography.titleSmall
-                )
-                ResumeCategory.entries.forEach { category ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { selectedCategory = category }
-                            .padding(vertical = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        RadioButton(
-                            selected = selectedCategory == category,
-                            onClick = { selectedCategory = category }
+                Text("Select Career Stage", style = MaterialTheme.typography.labelLarge)
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    ResumeCategory.entries.forEach { cat ->
+                        FilterChip(
+                            selected = selectedCategory == cat,
+                            onClick = { selectedCategory = cat },
+                            label = { Text("${cat.displayName} — ${cat.subtitle}") },
+                            modifier = Modifier.fillMaxWidth()
                         )
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Column {
-                            Text(category.displayName, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                            Text(
-                                category.subtitle,
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
                     }
                 }
             }
         },
         confirmButton = {
-            Button(
-                onClick = {
-                    val finalTitle = title.trim().ifBlank { "${selectedCategory.displayName} Resume" }
-                    onConfirm(finalTitle, selectedCategory)
-                },
-                modifier = Modifier.testTag("confirm_create_resume_button")
-            ) {
-                Text("Create")
-            }
+            Button(onClick = {
+                val finalTitle = title.trim().ifBlank { "${selectedCategory.displayName} Resume" }
+                onCreate(finalTitle, selectedCategory)
+            }) { Text("Create") }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) { Text("Cancel") }

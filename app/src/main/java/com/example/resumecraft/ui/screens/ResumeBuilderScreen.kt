@@ -1,6 +1,9 @@
 package com.example.resumecraft.ui.screens
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -11,23 +14,26 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowDownward
 import androidx.compose.material.icons.filled.ArrowUpward
-import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.CheckCircle
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.FormatQuote
 import androidx.compose.material.icons.filled.PictureAsPdf
+import androidx.compose.material.icons.filled.PlaylistAdd
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -42,6 +48,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -52,24 +59,28 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
-import com.example.resumecraft.ai.AiFeatureType
 import com.example.resumecraft.domain.model.AwardEntry
 import com.example.resumecraft.domain.model.CertificationEntry
 import com.example.resumecraft.domain.model.EducationEntry
 import com.example.resumecraft.domain.model.InternshipEntry
 import com.example.resumecraft.domain.model.LanguageEntry
+import com.example.resumecraft.domain.model.PresetSentenceItem
+import com.example.resumecraft.domain.model.PresetSentenceSection
 import com.example.resumecraft.domain.model.ProjectEntry
 import com.example.resumecraft.domain.model.ReferenceEntry
+import com.example.resumecraft.domain.model.ResumeCategory
 import com.example.resumecraft.domain.model.ResumeDocument
+import com.example.resumecraft.domain.model.ResumePresets
 import com.example.resumecraft.domain.model.ResumeSectionType
 import com.example.resumecraft.domain.model.VolunteerEntry
 import com.example.resumecraft.domain.model.WorkExperienceEntry
 import kotlinx.coroutines.delay
 
 private enum class BuilderStep(val label: String) {
-    PERSONAL("Personal"),
-    SUMMARY("Summary"),
+    BASICS("Personal"),
+    SUMMARY("Summary & Objective"),
     EDUCATION("Education"),
     EXPERIENCE("Experience"),
     INTERNSHIPS("Internships"),
@@ -79,33 +90,32 @@ private enum class BuilderStep(val label: String) {
     ORDER("Order")
 }
 
+private data class ActivePresetPicker(
+    val section: PresetSentenceSection,
+    val onInsert: (text: String, append: Boolean) -> Unit
+)
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ResumeBuilderScreen(
     resume: ResumeDocument,
     onSave: (ResumeDocument) -> Unit,
-    onBack: () -> Unit,
-    onPreviewPdf: () -> Unit,
-    onOpenAiTool: (AiFeatureType) -> Unit
+    onPreviewPdf: (String) -> Unit,
+    onBack: () -> Unit
 ) {
     var draft by remember(resume.resumeId) { mutableStateOf(resume) }
-    var currentStep by remember { mutableStateOf(BuilderStep.PERSONAL) }
-    var autosaveStatus by remember { mutableStateOf("Saved locally") }
+    var activeStep by remember { mutableStateOf(BuilderStep.BASICS) }
+    var saveIndicator by remember { mutableStateOf("Saved") }
     var validationErrors by remember { mutableStateOf<List<String>>(emptyList()) }
+    var activePresetPicker by remember { mutableStateOf<ActivePresetPicker?>(null) }
 
-    // Keep draft synced if external AI apply or template switch updates resume revision
-    LaunchedEffect(resume.revision, resume.templateId) {
-        if (resume.revision > draft.revision || resume.templateId != draft.templateId) {
-            draft = resume
-        }
-    }
-
-    // Debounced local-first autosave (never waits for network)
+    // Debounced offline-first autosave (650ms)
     LaunchedEffect(draft) {
-        autosaveStatus = "Saving..."
-        delay(550L)
+        if (draft == resume) return@LaunchedEffect
+        saveIndicator = "Saving..."
+        delay(650)
         onSave(draft)
-        autosaveStatus = "Autosaved locally"
+        saveIndicator = "Saved locally"
     }
 
     Scaffold(
@@ -118,46 +128,49 @@ fun ResumeBuilderScreen(
                             style = MaterialTheme.typography.titleMedium,
                             maxLines = 1
                         )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
-                                Icons.Filled.CheckCircle,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size(13.dp)
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = autosaveStatus,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
+                        Text(
+                            text = "$saveIndicator • ${draft.completionPercent()}% complete",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                     }
                 },
                 navigationIcon = {
-                    IconButton(onClick = {
-                        onSave(draft)
-                        onBack()
-                    }) {
+                    IconButton(
+                        onClick = {
+                            onSave(draft)
+                            onBack()
+                        },
+                        modifier = Modifier.testTag("builder_back_button")
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
                     }
                 },
                 actions = {
-                    Button(
+                    IconButton(
                         onClick = {
-                            val errors = draft.validateForSave()
-                            validationErrors = errors
+                            val errs = draft.validateForSave()
+                            validationErrors = errs
                             onSave(draft)
-                            if (errors.isEmpty()) onPreviewPdf()
+                            if (errs.isEmpty()) {
+                                onPreviewPdf(draft.resumeId)
+                            }
                         },
-                        modifier = Modifier
-                            .padding(end = 8.dp)
-                            .testTag("builder_preview_pdf_button"),
-                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp)
+                        modifier = Modifier.testTag("builder_preview_pdf_button")
                     ) {
-                        Icon(Icons.Filled.PictureAsPdf, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Preview")
+                        Icon(Icons.Filled.PictureAsPdf, contentDescription = "Preview Resume PDF")
+                    }
+                    TextButton(
+                        onClick = {
+                            validationErrors = draft.validateForSave()
+                            onSave(draft)
+                            saveIndicator = "Saved"
+                        },
+                        modifier = Modifier.testTag("builder_save_button")
+                    ) {
+                        Icon(Icons.Filled.Check, contentDescription = null, modifier = Modifier.size(16.dp))
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Text("Save")
                     }
                 }
             )
@@ -167,38 +180,36 @@ fun ResumeBuilderScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .testTag("resume_builder_screen")
+                .background(MaterialTheme.colorScheme.background)
         ) {
-            // Stepper Tabs
-            LazyRow(
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            // Horizontal section step selector
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState())
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                items(BuilderStep.entries) { step ->
+                BuilderStep.entries.forEach { step ->
                     FilterChip(
-                        selected = currentStep == step,
-                        onClick = { currentStep = step },
+                        selected = activeStep == step,
+                        onClick = { activeStep = step },
                         label = { Text(step.label) },
-                        modifier = Modifier.testTag("builder_step_${step.name}")
+                        modifier = Modifier.testTag("builder_step_${step.name.lowercase()}")
                     )
                 }
             }
 
             if (validationErrors.isNotEmpty()) {
-                Surface(
-                    color = MaterialTheme.colorScheme.errorContainer,
-                    shape = RoundedCornerShape(12.dp),
+                Card(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 16.dp, vertical = 4.dp)
+                        .padding(horizontal = 16.dp, vertical = 4.dp),
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
                 ) {
-                    Column(modifier = Modifier.padding(10.dp)) {
+                    Column(modifier = Modifier.padding(12.dp)) {
                         validationErrors.forEach { err ->
-                            Text(
-                                text = "• $err",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onErrorContainer
-                            )
+                            Text("• $err", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onErrorContainer)
                         }
                     }
                 }
@@ -209,66 +220,124 @@ fun ResumeBuilderScreen(
                 contentPadding = PaddingValues(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                when (currentStep) {
-                    BuilderStep.PERSONAL -> {
+                when (activeStep) {
+                    BuilderStep.BASICS -> {
+                        item {
+                            SectionCard("Resume Metadata") {
+                                BuilderField("Resume Title", draft.title) {
+                                    draft = draft.copy(title = it)
+                                }
+                                Text("Category", style = MaterialTheme.typography.labelMedium)
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    ResumeCategory.entries.forEach { cat ->
+                                        FilterChip(
+                                            selected = draft.category == cat,
+                                            onClick = { draft = draft.copy(category = cat) },
+                                            label = { Text(cat.displayName) }
+                                        )
+                                    }
+                                }
+                            }
+                        }
                         item {
                             val p = draft.payload.personalInformation
-                            SectionCard(title = "Resume Metadata & Personal Information") {
-                                BuilderField("Resume Title *", draft.title) {
-                                    draft = draft.copy(title = it.take(140))
-                                }
+                            SectionCard("Personal Information") {
                                 BuilderField("Full Name *", p.fullName) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(fullName = it.take(120))))
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(fullName = it)))
                                 }
-                                BuilderField("Professional Title", p.professionalTitle) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(professionalTitle = it.take(140))))
+                                BuilderField("Professional Title (e.g., Software Developer)", p.professionalTitle) {
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(professionalTitle = it)))
                                 }
-                                BuilderField("Email", p.email) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(email = it.take(254))))
+                                BuilderField("Email Address", p.email) {
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(email = it)))
                                 }
                                 BuilderField("Phone Number", p.phone) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(phone = it.take(40))))
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(phone = it)))
                                 }
                                 BuilderField("Location (City, Country)", p.location) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(location = it.take(140))))
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(location = it)))
                                 }
-                                BuilderField("LinkedIn URL (optional)", p.linkedIn) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(linkedIn = it.take(300))))
+                                BuilderField("LinkedIn URL", p.linkedIn) {
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(linkedIn = it)))
                                 }
-                                BuilderField("GitHub URL (optional)", p.github) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(github = it.take(300))))
+                                BuilderField("GitHub URL", p.github) {
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(github = it)))
                                 }
-                                BuilderField("Portfolio URL (optional)", p.portfolio) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(portfolio = it.take(300))))
-                                }
-                                BuilderField("Professional Website (optional)", p.website) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(website = it.take(300))))
+                                BuilderField("Portfolio / Website", p.portfolio) {
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(portfolio = it)))
                                 }
                             }
                         }
                     }
 
                     BuilderStep.SUMMARY -> {
+                        val p = draft.payload.personalInformation
                         item {
-                            val p = draft.payload.personalInformation
-                            SectionCard(title = "Professional Summary & Career Objective") {
-                                BuilderField("Professional Summary (optional)", p.summary, minLines = 4) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(summary = it.take(2500))))
+                            SectionCard("Career Objective") {
+                                Text(
+                                    text = "Choose a ready-made objective tailored for students, freshers, IT, or experienced roles — or write your own.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                BuilderField(
+                                    label = "Career Objective",
+                                    value = p.objective,
+                                    minLines = 3
+                                ) {
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(objective = it)))
                                 }
-                                OutlinedButton(onClick = { onOpenAiTool(AiFeatureType.PROFESSIONAL_SUMMARY) }) {
-                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Polish Summary with AI")
+                                PresetActionRow(
+                                    buttonLabel = "Choose Pre-written Career Objective",
+                                    testTag = "preset_career_objective_btn",
+                                    onClick = {
+                                        activePresetPicker = ActivePresetPicker(
+                                            section = PresetSentenceSection.CAREER_OBJECTIVE
+                                        ) { chosen, append ->
+                                            val updated = mergeText(p.objective, chosen, append)
+                                            draft = draft.copy(
+                                                payload = draft.payload.copy(
+                                                    personalInformation = draft.payload.personalInformation.copy(objective = updated)
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
+                            }
+                        }
+
+                        item {
+                            SectionCard("Professional Summary") {
+                                Text(
+                                    text = "Highlight your top qualifications, core strengths, and measurable career value in 2–4 concise sentences.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                BuilderField(
+                                    label = "Professional Summary",
+                                    value = p.summary,
+                                    minLines = 4
+                                ) {
+                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(summary = it)))
                                 }
-                                Spacer(modifier = Modifier.height(6.dp))
-                                BuilderField("Career Objective (optional, great for students/freshers)", p.objective, minLines = 3) {
-                                    draft = draft.copy(payload = draft.payload.copy(personalInformation = p.copy(objective = it.take(1500))))
-                                }
-                                OutlinedButton(onClick = { onOpenAiTool(AiFeatureType.IMPROVE_OBJECTIVE) }) {
-                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Improve Objective with AI")
-                                }
+                                PresetActionRow(
+                                    buttonLabel = "Choose Pre-written Summary",
+                                    testTag = "preset_summary_btn",
+                                    onClick = {
+                                        activePresetPicker = ActivePresetPicker(
+                                            section = PresetSentenceSection.PROFESSIONAL_SUMMARY
+                                        ) { chosen, append ->
+                                            val updated = mergeText(p.summary, chosen, append)
+                                            draft = draft.copy(
+                                                payload = draft.payload.copy(
+                                                    personalInformation = draft.payload.personalInformation.copy(summary = updated)
+                                                )
+                                            )
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
@@ -328,12 +397,31 @@ fun ResumeBuilderScreen(
                                     BuilderField("End Date", exp.endDate, Modifier.weight(1f)) { updateExp(exp.copy(endDate = it)) }
                                 }
                                 BuilderField("Responsibilities (one per line)", exp.responsibilities, minLines = 3) { updateExp(exp.copy(responsibilities = it)) }
+                                PresetActionRow(
+                                    buttonLabel = "Add Pre-written Responsibility",
+                                    testTag = "preset_responsibility_btn_${exp.id}",
+                                    onClick = {
+                                        activePresetPicker = ActivePresetPicker(
+                                            section = PresetSentenceSection.WORK_RESPONSIBILITIES
+                                        ) { chosen, append ->
+                                            val current = draft.payload.experience.firstOrNull { it.id == exp.id } ?: exp
+                                            updateExp(current.copy(responsibilities = mergeBulletLine(current.responsibilities, chosen, append)))
+                                        }
+                                    }
+                                )
                                 BuilderField("Achievements (one per line)", exp.achievements, minLines = 2) { updateExp(exp.copy(achievements = it)) }
-                                OutlinedButton(onClick = { onOpenAiTool(AiFeatureType.REWRITE_EXPERIENCE) }) {
-                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Rewrite Experience with AI")
-                                }
+                                PresetActionRow(
+                                    buttonLabel = "Add Pre-written Achievement",
+                                    testTag = "preset_work_achievement_btn_${exp.id}",
+                                    onClick = {
+                                        activePresetPicker = ActivePresetPicker(
+                                            section = PresetSentenceSection.WORK_ACHIEVEMENTS
+                                        ) { chosen, append ->
+                                            val current = draft.payload.experience.firstOrNull { it.id == exp.id } ?: exp
+                                            updateExp(current.copy(achievements = mergeBulletLine(current.achievements, chosen, append)))
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
@@ -359,11 +447,57 @@ fun ResumeBuilderScreen(
                                 BuilderField("Role", item.role) { upd(item.copy(role = it)) }
                                 BuilderField("Duration", item.duration) { upd(item.copy(duration = it)) }
                                 BuilderField("Description", item.description, minLines = 3) { upd(item.copy(description = it)) }
+                                PresetActionRow(
+                                    buttonLabel = "Insert Pre-written Internship Bullet",
+                                    testTag = "preset_internship_btn_${item.id}",
+                                    onClick = {
+                                        activePresetPicker = ActivePresetPicker(
+                                            section = PresetSentenceSection.INTERNSHIP_DESCRIPTION
+                                        ) { chosen, append ->
+                                            val current = draft.payload.internships.firstOrNull { it.id == item.id } ?: item
+                                            upd(current.copy(description = mergeBulletLine(current.description, chosen, append)))
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
 
                     BuilderStep.SKILLS -> {
+                        item {
+                            SectionCard("Quick-Add Role Skill Packs") {
+                                Text(
+                                    text = "Tap a starter pack to add curated Technical, Core, and Soft skills in one click.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    ResumePresets.skillPacks.forEach { pack ->
+                                        OutlinedButton(
+                                            onClick = {
+                                                val p = draft.payload
+                                                draft = draft.copy(
+                                                    payload = p.copy(
+                                                        technicalSkills = (p.technicalSkills + pack.technicalSkills).distinct(),
+                                                        skills = (p.skills + pack.coreSkills).distinct(),
+                                                        softSkills = (p.softSkills + pack.softSkills).distinct()
+                                                    )
+                                                )
+                                            },
+                                            shape = RoundedCornerShape(10.dp),
+                                            modifier = Modifier.testTag("skill_pack_${pack.id}")
+                                        ) {
+                                            Icon(Icons.Filled.PlaylistAdd, contentDescription = null, modifier = Modifier.size(16.dp))
+                                            Spacer(modifier = Modifier.width(6.dp))
+                                            Text(pack.title)
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         item {
                             SkillTagEditor(
                                 title = "Technical Skills",
@@ -387,16 +521,6 @@ fun ResumeBuilderScreen(
                                 placeholder = "e.g., Communication, Problem Solving",
                                 onUpdate = { draft = draft.copy(payload = draft.payload.copy(softSkills = it)) }
                             )
-                        }
-                        item {
-                            OutlinedButton(
-                                onClick = { onOpenAiTool(AiFeatureType.SUGGEST_SKILLS) },
-                                modifier = Modifier.fillMaxWidth()
-                            ) {
-                                Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                Spacer(modifier = Modifier.width(6.dp))
-                                Text("Get AI Skill Suggestions")
-                            }
                         }
                     }
 
@@ -424,17 +548,23 @@ fun ResumeBuilderScreen(
                                     BuilderField("Repo / Live Link", proj.link, Modifier.weight(1f)) { upd(proj.copy(link = it)) }
                                 }
                                 BuilderField("Description & Impact", proj.description, minLines = 3) { upd(proj.copy(description = it)) }
-                                OutlinedButton(onClick = { onOpenAiTool(AiFeatureType.IMPROVE_PROJECT) }) {
-                                    Icon(Icons.Filled.AutoAwesome, contentDescription = null, modifier = Modifier.size(16.dp))
-                                    Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Improve Project Description with AI")
-                                }
+                                PresetActionRow(
+                                    buttonLabel = "Insert Pre-written Project Sentence",
+                                    testTag = "preset_project_btn_${proj.id}",
+                                    onClick = {
+                                        activePresetPicker = ActivePresetPicker(
+                                            section = PresetSentenceSection.PROJECT_DESCRIPTION
+                                        ) { chosen, append ->
+                                            val current = draft.payload.projects.firstOrNull { it.id == proj.id } ?: proj
+                                            upd(current.copy(description = mergeBulletLine(current.description, chosen, append)))
+                                        }
+                                    }
+                                )
                             }
                         }
                     }
 
                     BuilderStep.MORE -> {
-                        // Certifications
                         item {
                             SectionHeaderAction("Certifications", "Add") {
                                 draft = draft.copy(payload = draft.payload.copy(certifications = draft.payload.certifications + CertificationEntry()))
@@ -453,7 +583,6 @@ fun ResumeBuilderScreen(
                             }
                         }
 
-                        // Languages
                         item {
                             SectionHeaderAction("Languages", "Add") {
                                 draft = draft.copy(payload = draft.payload.copy(languages = draft.payload.languages + LanguageEntry()))
@@ -473,17 +602,31 @@ fun ResumeBuilderScreen(
                             }
                         }
 
-                        // Achievements
                         item {
-                            SkillTagEditor(
-                                title = "Achievements",
-                                tags = draft.payload.achievements,
-                                placeholder = "e.g., Winner, National Hackathon 2025",
-                                onUpdate = { draft = draft.copy(payload = draft.payload.copy(achievements = it)) }
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                SkillTagEditor(
+                                    title = "Achievements",
+                                    tags = draft.payload.achievements,
+                                    placeholder = "e.g., Winner, National Hackathon 2025",
+                                    onUpdate = { draft = draft.copy(payload = draft.payload.copy(achievements = it)) }
+                                )
+                                PresetActionRow(
+                                    buttonLabel = "Add Pre-written Achievement Line",
+                                    testTag = "preset_general_achievement_btn",
+                                    onClick = {
+                                        activePresetPicker = ActivePresetPicker(
+                                            section = PresetSentenceSection.ACHIEVEMENT_LINES
+                                        ) { chosen, _ ->
+                                            val current = draft.payload.achievements
+                                            if (!current.contains(chosen)) {
+                                                draft = draft.copy(payload = draft.payload.copy(achievements = current + chosen))
+                                            }
+                                        }
+                                    }
+                                )
+                            }
                         }
 
-                        // Awards
                         item {
                             SectionHeaderAction("Awards", "Add") {
                                 draft = draft.copy(payload = draft.payload.copy(awards = draft.payload.awards + AwardEntry()))
@@ -502,7 +645,6 @@ fun ResumeBuilderScreen(
                             }
                         }
 
-                        // Volunteer Experience
                         item {
                             SectionHeaderAction("Volunteer Experience", "Add") {
                                 draft = draft.copy(payload = draft.payload.copy(volunteerExperience = draft.payload.volunteerExperience + VolunteerEntry()))
@@ -522,7 +664,6 @@ fun ResumeBuilderScreen(
                             }
                         }
 
-                        // References
                         item {
                             SectionHeaderAction("References (Optional)", "Add") {
                                 draft = draft.copy(payload = draft.payload.copy(references = draft.payload.references + ReferenceEntry()))
@@ -605,6 +746,177 @@ fun ResumeBuilderScreen(
             }
         }
     }
+
+    activePresetPicker?.let { picker ->
+        PresetSentencePickerDialog(
+            section = picker.section,
+            initialCategory = draft.category,
+            onSelect = { text, append ->
+                picker.onInsert(text, append)
+                activePresetPicker = null
+            },
+            onDismiss = { activePresetPicker = null }
+        )
+    }
+}
+
+@Composable
+private fun PresetActionRow(
+    buttonLabel: String,
+    testTag: String,
+    onClick: () -> Unit
+) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .testTag(testTag),
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Icon(Icons.Filled.FormatQuote, contentDescription = null, modifier = Modifier.size(16.dp))
+        Spacer(modifier = Modifier.width(6.dp))
+        Text(buttonLabel)
+    }
+}
+
+@Composable
+private fun PresetSentencePickerDialog(
+    section: PresetSentenceSection,
+    initialCategory: ResumeCategory,
+    onSelect: (text: String, append: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    var selectedCategory by remember(section) {
+        val exactCount = ResumePresets.allSentences.count { it.section == section && it.category == initialCategory }
+        mutableStateOf<ResumeCategory?>(if (exactCount > 0) initialCategory else null)
+    }
+
+    val matching = remember(section, selectedCategory) {
+        ResumePresets.sentencesFor(section, selectedCategory)
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column {
+                Text(section.title, style = MaterialTheme.typography.titleLarge)
+                Text(
+                    text = section.helperHint,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    FilterChip(
+                        selected = selectedCategory == null,
+                        onClick = { selectedCategory = null },
+                        label = { Text("All") }
+                    )
+                    ResumeCategory.entries.forEach { cat ->
+                        val hasItems = ResumePresets.allSentences.any { it.section == section && it.category == cat }
+                        if (hasItems) {
+                            FilterChip(
+                                selected = selectedCategory == cat,
+                                onClick = { selectedCategory = cat },
+                                label = { Text(cat.displayName) }
+                            )
+                        }
+                    }
+                }
+
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(matching, key = { it.id }) { preset: PresetSentenceItem ->
+                        Card(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable { onSelect(preset.text, section.supportsAppendLine) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                        ) {
+                            Column(
+                                modifier = Modifier.padding(12.dp),
+                                verticalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        shape = RoundedCornerShape(6.dp),
+                                        color = MaterialTheme.colorScheme.primaryContainer
+                                    ) {
+                                        Text(
+                                            text = "${preset.category.displayName} • ${preset.tag}",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                                        )
+                                    }
+                                }
+                                Text(
+                                    text = preset.text,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    if (section.supportsAppendLine) {
+                                        TextButton(onClick = { onSelect(preset.text, false) }) {
+                                            Text("Replace")
+                                        }
+                                        Spacer(modifier = Modifier.width(4.dp))
+                                        Button(
+                                            onClick = { onSelect(preset.text, true) },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Text("Append Line")
+                                        }
+                                    } else {
+                                        Button(
+                                            onClick = { onSelect(preset.text, false) },
+                                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp)
+                                        ) {
+                                            Text("Use Sentence")
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {},
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Close") }
+        }
+    )
+}
+
+private fun mergeText(existing: String, incoming: String, append: Boolean): String {
+    if (!append || existing.isBlank()) return incoming
+    return "${existing.trim()}\n$incoming"
+}
+
+private fun mergeBulletLine(existing: String, incoming: String, append: Boolean): String {
+    if (!append || existing.isBlank()) return incoming
+    return "${existing.trimEnd()}\n$incoming"
 }
 
 @Composable
@@ -622,7 +934,7 @@ private fun SectionCard(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(title, style = MaterialTheme.typography.titleMedium)
+            Text(title, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
             content()
         }
     }
@@ -649,7 +961,7 @@ private fun EntryCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Text(title, style = MaterialTheme.typography.titleSmall)
+                Text(title, style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                 IconButton(onClick = onDelete) {
                     Icon(Icons.Filled.Delete, contentDescription = "Delete entry", tint = MaterialTheme.colorScheme.error)
                 }

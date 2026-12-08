@@ -5,137 +5,114 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.example.BuildConfig
+import com.example.resumecraft.domain.model.PdfFontScale
+import com.example.resumecraft.domain.model.ResumeStyleOptions
 import com.example.resumecraft.domain.model.ThemePreference
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
-import java.text.SimpleDateFormat
-import java.util.Date
-import java.util.Locale
 
-private val Context.appDataStore: DataStore<Preferences> by preferencesDataStore(
-    name = "resumecraft_settings"
+private val Context.appSettingsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "my_resume_settings"
 )
 
 data class UserSettings(
     val themePreference: ThemePreference = ThemePreference.SYSTEM,
-    val aiConsentGranted: Boolean = false,
     val personalizedAdsConsent: Boolean = false,
-    val dailyAiCallsUsed: Int = 0,
-    val dailyAiLimit: Int = DEFAULT_FREE_DAILY_AI_LIMIT,
-    val bonusAiCredits: Int = 0,
-    val customGithubOwner: String? = null,
-    val customGithubRepo: String? = null
+    val githubOwnerOverride: String = "",
+    val githubRepoOverride: String = "",
+    val pdfAccentHexOverride: String = "",
+    val pdfFontScale: PdfFontScale = PdfFontScale.STANDARD,
+    val pdfShowSectionDividers: Boolean = true,
+    val pdfUseSkillChips: Boolean = true
 ) {
     val effectiveGithubOwner: String
-        get() = customGithubOwner?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_OWNER
+        get() = githubOwnerOverride.trim().ifBlank { BuildConfig.GITHUB_OWNER }
 
     val effectiveGithubRepo: String
-        get() = customGithubRepo?.takeIf { it.isNotBlank() } ?: BuildConfig.GITHUB_REPO
+        get() = githubRepoOverride.trim().ifBlank { BuildConfig.GITHUB_REPO }
 
-    val isUsingCustomGitHubRepo: Boolean
-        get() = !customGithubOwner.isNullOrBlank() && !customGithubRepo.isNullOrBlank()
+    val hasCustomGithubRepo: Boolean
+        get() = githubOwnerOverride.isNotBlank() && githubRepoOverride.isNotBlank()
 
-    companion object {
-        const val DEFAULT_FREE_DAILY_AI_LIMIT = 15
-        const val PREMIUM_DAILY_AI_LIMIT = 100
-    }
+    val styleOptions: ResumeStyleOptions
+        get() = ResumeStyleOptions(
+            accentHexOverride = pdfAccentHexOverride.trim().ifBlank { null },
+            fontScale = pdfFontScale,
+            showDividers = pdfShowSectionDividers,
+            useSkillChips = pdfUseSkillChips
+        )
 }
 
 class AppPreferencesRepository(private val context: Context) {
+
     private object Keys {
-        val THEME = stringPreferencesKey("theme_preference")
-        val AI_CONSENT = booleanPreferencesKey("ai_consent_granted")
-        val ADS_CONSENT = booleanPreferencesKey("personalized_ads_consent")
-        val AI_USAGE_DATE = stringPreferencesKey("ai_usage_date")
-        val AI_USAGE_COUNT = intPreferencesKey("ai_usage_count")
-        val BONUS_AI_CREDITS = intPreferencesKey("bonus_ai_credits")
-        val GITHUB_OWNER = stringPreferencesKey("github_owner_override")
-        val GITHUB_REPO = stringPreferencesKey("github_repo_override")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
+        val PERSONALIZED_ADS = booleanPreferencesKey("personalized_ads_consent")
+        val GITHUB_OWNER_OVERRIDE = stringPreferencesKey("github_owner_override")
+        val GITHUB_REPO_OVERRIDE = stringPreferencesKey("github_repo_override")
+        val PDF_ACCENT_HEX_OVERRIDE = stringPreferencesKey("pdf_accent_hex_override")
+        val PDF_FONT_SCALE = stringPreferencesKey("pdf_font_scale")
+        val PDF_SHOW_DIVIDERS = booleanPreferencesKey("pdf_show_dividers")
+        val PDF_USE_SKILL_CHIPS = booleanPreferencesKey("pdf_use_skill_chips")
     }
 
-    val settingsFlow: Flow<UserSettings> = context.appDataStore.data.map { prefs ->
-        val today = todayStamp()
-        val storedDate = prefs[Keys.AI_USAGE_DATE]
-        val usedToday = if (storedDate == today) prefs[Keys.AI_USAGE_COUNT] ?: 0 else 0
+    val settingsFlow: Flow<UserSettings> = context.appSettingsDataStore.data.map { prefs ->
         UserSettings(
-            themePreference = ThemePreference.fromRaw(prefs[Keys.THEME]),
-            aiConsentGranted = prefs[Keys.AI_CONSENT] ?: false,
-            personalizedAdsConsent = prefs[Keys.ADS_CONSENT] ?: false,
-            dailyAiCallsUsed = usedToday,
-            bonusAiCredits = prefs[Keys.BONUS_AI_CREDITS] ?: 0,
-            customGithubOwner = prefs[Keys.GITHUB_OWNER],
-            customGithubRepo = prefs[Keys.GITHUB_REPO]
+            themePreference = ThemePreference.fromRaw(prefs[Keys.THEME_MODE]),
+            personalizedAdsConsent = prefs[Keys.PERSONALIZED_ADS] ?: false,
+            githubOwnerOverride = prefs[Keys.GITHUB_OWNER_OVERRIDE] ?: "",
+            githubRepoOverride = prefs[Keys.GITHUB_REPO_OVERRIDE] ?: "",
+            pdfAccentHexOverride = prefs[Keys.PDF_ACCENT_HEX_OVERRIDE] ?: "",
+            pdfFontScale = PdfFontScale.fromRaw(prefs[Keys.PDF_FONT_SCALE]),
+            pdfShowSectionDividers = prefs[Keys.PDF_SHOW_DIVIDERS] ?: true,
+            pdfUseSkillChips = prefs[Keys.PDF_USE_SKILL_CHIPS] ?: true
         )
     }
 
-    suspend fun setTheme(theme: ThemePreference) {
-        context.appDataStore.edit { it[Keys.THEME] = theme.name }
-    }
-
-    suspend fun setAiConsent(granted: Boolean) {
-        context.appDataStore.edit { it[Keys.AI_CONSENT] = granted }
+    suspend fun setThemePreference(mode: ThemePreference) {
+        context.appSettingsDataStore.edit { it[Keys.THEME_MODE] = mode.name }
     }
 
     suspend fun setPersonalizedAdsConsent(granted: Boolean) {
-        context.appDataStore.edit { it[Keys.ADS_CONSENT] = granted }
+        context.appSettingsDataStore.edit { it[Keys.PERSONALIZED_ADS] = granted }
     }
 
-    suspend fun setGitHubRepository(owner: String, repo: String) {
-        context.appDataStore.edit { prefs ->
-            prefs[Keys.GITHUB_OWNER] = owner.trim()
-            prefs[Keys.GITHUB_REPO] = repo.trim()
+    suspend fun setGitHubRepoOverride(owner: String, repo: String) {
+        context.appSettingsDataStore.edit {
+            it[Keys.GITHUB_OWNER_OVERRIDE] = owner.trim()
+            it[Keys.GITHUB_REPO_OVERRIDE] = repo.trim()
         }
     }
 
-    suspend fun resetGitHubRepository() {
-        context.appDataStore.edit { prefs ->
-            prefs.remove(Keys.GITHUB_OWNER)
-            prefs.remove(Keys.GITHUB_REPO)
+    suspend fun clearGitHubRepoOverride() {
+        context.appSettingsDataStore.edit {
+            it.remove(Keys.GITHUB_OWNER_OVERRIDE)
+            it.remove(Keys.GITHUB_REPO_OVERRIDE)
         }
     }
 
-    suspend fun grantRewardedBonusCredits(amount: Int = 3) {
-        context.appDataStore.edit { prefs ->
-            val current = prefs[Keys.BONUS_AI_CREDITS] ?: 0
-            prefs[Keys.BONUS_AI_CREDITS] = (current + amount).coerceAtMost(50)
-        }
-    }
-
-    suspend fun tryConsumeAiQuota(isPremium: Boolean): Boolean {
-        val limit = if (isPremium) {
-            UserSettings.PREMIUM_DAILY_AI_LIMIT
-        } else {
-            UserSettings.DEFAULT_FREE_DAILY_AI_LIMIT
-        }
-        val today = todayStamp()
-        var allowed = false
-        context.appDataStore.edit { prefs ->
-            val storedDate = prefs[Keys.AI_USAGE_DATE]
-            val currentUsed = if (storedDate == today) prefs[Keys.AI_USAGE_COUNT] ?: 0 else 0
-            val bonus = prefs[Keys.BONUS_AI_CREDITS] ?: 0
-            if (currentUsed < limit) {
-                prefs[Keys.AI_USAGE_DATE] = today
-                prefs[Keys.AI_USAGE_COUNT] = currentUsed + 1
-                allowed = true
-            } else if (bonus > 0) {
-                prefs[Keys.BONUS_AI_CREDITS] = bonus - 1
-                allowed = true
+    suspend fun setPdfAccentOverride(hex: String) {
+        context.appSettingsDataStore.edit {
+            if (hex.isBlank()) {
+                it.remove(Keys.PDF_ACCENT_HEX_OVERRIDE)
+            } else {
+                it[Keys.PDF_ACCENT_HEX_OVERRIDE] = hex.trim()
             }
         }
-        return allowed
     }
 
-    suspend fun getSnapshot(): UserSettings = settingsFlow.first()
-
-    suspend fun clearAll() {
-        context.appDataStore.edit { it.clear() }
+    suspend fun setPdfFontScale(scale: PdfFontScale) {
+        context.appSettingsDataStore.edit { it[Keys.PDF_FONT_SCALE] = scale.name }
     }
 
-    private fun todayStamp(): String =
-        SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+    suspend fun setPdfShowDividers(show: Boolean) {
+        context.appSettingsDataStore.edit { it[Keys.PDF_SHOW_DIVIDERS] = show }
+    }
+
+    suspend fun setPdfUseSkillChips(useChips: Boolean) {
+        context.appSettingsDataStore.edit { it[Keys.PDF_USE_SKILL_CHIPS] = useChips }
+    }
 }

@@ -22,6 +22,6 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "ResumeCraft AI"
+rootProject.name = "My Resume"
 
 include(":app")

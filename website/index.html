@@ -3,68 +3,55 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ResumeCraft AI — Create Your Professional Future</title>
-  <meta name="description" content="Native Android ATS-friendly AI resume builder with offline editing, cloud backup, 10 professional templates, and native A4 PDF export." />
+  <title>My Resume — Create Your Professional Future</title>
+  <meta name="description" content="My Resume is a free, offline-first native Android resume builder with 10 unique A4 layouts, pre-written career phrases, cloud backup, and native PDF export." />
   <link rel="stylesheet" href="style.css" />
 </head>
 <body>
   <header class="navbar">
     <div class="container nav-inner">
-      <a href="#home" class="brand">
+      <a href="#" class="brand">
         <span class="brand-dot"></span>
-        <span>ResumeCraft <strong>AI</strong></span>
+        <span>My <strong>Resume</strong></span>
       </a>
-      <nav class="nav-links" aria-label="Primary Navigation">
+      <nav class="nav-links">
         <a href="#features">Features</a>
-        <a href="#templates">Templates</a>
-        <a href="#how-it-works">How It Works</a>
+        <a href="#templates">10 Layouts</a>
         <a href="#download">Download APK</a>
-        <a href="#faq">FAQ</a>
         <a href="privacy.html">Privacy</a>
-        <a href="#contact">Contact</a>
       </nav>
     </div>
   </header>
 
   <main>
-    <section id="home" class="hero">
+    <section class="hero">
       <div class="container hero-grid">
-        <div class="hero-copy">
-          <span class="pill">Native Android • Kotlin &amp; Jetpack Compose</span>
-          <h1>Create Your Professional Future.</h1>
-          <p class="lead">
-            Build clean, ATS-friendly A4 resumes offline with truthful AI writing assistance,
-            automatic Firebase cloud backup, and 10 curated templates for students, freshers,
-            developers, and experienced professionals.
+        <div>
+          <span class="pill">Native Android APK • 100% Free &amp; Ad-Supported</span>
+          <h1>Create Your Professional Future with <span>My Resume</span></h1>
+          <p class="hero-copy">
+            Build ATS-ready resumes on Android with 10 genuinely unique A4 layouts, built-in pre-written career phrases, offline-first editing, private Google cloud backup, and crisp PDF export — with zero payments or subscriptions.
           </p>
           <div class="hero-actions">
             <a id="hero-download-btn" href="#download" class="btn btn-primary">Download Latest APK</a>
             <a id="hero-notes-link" href="#download" class="btn btn-outline">Release Notes</a>
           </div>
-          <p class="version-meta">
-            Current Release: <strong id="latest-version-badge">v1.0.0</strong> • Android 7.0+ (API 24+) • Direct APK via GitHub Releases
-          </p>
+          <p class="version-line">Latest release: <strong id="latest-version-badge">v1.0.0</strong> <span id="release-status"></span></p>
         </div>
-        <div class="hero-visual" aria-label="App Preview Showcase">
-          <div class="phone-card">
-            <div class="phone-header">
-              <span>ResumeCraft AI</span>
-              <span class="badge-sync">Cloud Synced</span>
-            </div>
-            <div class="mock-resume-sheet">
-              <div class="mock-name">Aarav Patel</div>
-              <div class="mock-role">Software Engineer • Kotlin &amp; Android</div>
-              <div class="mock-line accent"></div>
-              <div class="mock-block"></div>
-              <div class="mock-block short"></div>
-              <div class="mock-line"></div>
-              <div class="mock-block"></div>
-              <div class="mock-block med"></div>
-              <div class="mock-chips">
-                <span>Classic ATS</span>
-                <span>Selectable PDF</span>
-                <span>Offline Ready</span>
-              </div>
+        <div class="hero-card">
+          <div class="mock-sheet">
+            <div class="mock-header"></div>
+            <div class="mock-line w-60"></div>
+            <div class="mock-line w-85"></div>
+            <div class="mock-line w-75"></div>
+            <div class="mock-divider"></div>
+            <div class="mock-line w-45 accent"></div>
+            <div class="mock-line w-90"></div>
+            <div class="mock-line w-80"></div>
+            <div class="mock-divider"></div>
+            <div class="mock-line w-40 accent"></div>
+            <div class="mock-chips">
+              <span>Kotlin</span><span>Compose</span><span>PDF</span><span>ATS-Ready</span>
             </div>
           </div>
         </div>
@@ -73,162 +60,57 @@
 
     <section id="features" class="section">
       <div class="container">
-        <div class="section-head">
-          <h2>Built for Real Career Momentum</h2>
-          <p>Every tool is engineered for reliability, privacy, and honest resume craftsmanship.</p>
-        </div>
+        <h2>Everything You Need to Get Hired</h2>
         <div class="card-grid">
-          <article class="feature-card">
-            <h3>Offline-First Room + Cloud Sync</h3>
-            <p>Every edit saves locally in Room without waiting for the internet, then backs up automatically to your private Firestore account via WorkManager.</p>
+          <article class="card">
+            <h3>10 Distinct A4 Layouts</h3>
+            <p>Every template has its own real structure — Serif centered, Split Header, Campus Banner, Timeline Rail, Swiss Grid, Executive Slate &amp; Gold, Corporate Bars, and three true 2-column designs.</p>
           </article>
-          <article class="feature-card">
-            <h3>15 Truthful AI Writing Tools</h3>
-            <p>Powered by Firebase AI Logic and Gemini to polish summaries, bullets, cover letters, and JD keywords—without ever fabricating degrees or experience.</p>
+          <article class="card">
+            <h3>Pre-Written Career Phrases</h3>
+            <p>Insert ready-made Career Objectives, Professional Summaries, Work Responsibilities, Achievements, Project bullets, and Skill Packs in one tap — works 100% offline.</p>
           </article>
-          <article class="feature-card">
-            <h3>Native A4 Selectable PDF</h3>
-            <p>Generated directly with Android PdfDocument for sharp selectable text, automatic multi-page breaks, Unicode support, and secure FileProvider sharing.</p>
+          <article class="card">
+            <h3>Offline-First &amp; Cloud Sync</h3>
+            <p>Auto-saves every keystroke to local Room SQLite and syncs privately to your Google account in Cloud Firestore whenever you are online.</p>
           </article>
-          <article class="feature-card">
-            <h3>Strict Google Account Isolation</h3>
-            <p>Google Sign-In via Android Credential Manager paired with hardened Firestore security rules ensures no other user can read or modify your resumes.</p>
-          </article>
-          <article class="feature-card">
-            <h3>Multi-Device Conflict Protection</h3>
-            <p>Edit across phones and tablets safely with revision tracking and clear conflict resolution when two devices edit the same resume.</p>
-          </article>
-          <article class="feature-card">
-            <h3>Verified GitHub Releases Updates</h3>
-            <p>In-app update checks verify SHA-256 checksums and Android signing certificates before opening the system package installer.</p>
+          <article class="card">
+            <h3>Zero Payments Forever</h3>
+            <p>No subscriptions or credit cards. Access all layouts, PDF previews, downloads, shares, and prints completely free with short AdMob ads.</p>
           </article>
         </div>
       </div>
     </section>
 
-    <section id="templates" class="section alt">
+    <section id="templates" class="section section-alt">
       <div class="container">
-        <div class="section-head">
-          <h2>10 Professional A4 Templates</h2>
-          <p>Switch layouts anytime without losing a single field. ATS-friendly formatting improves parseability; no tool can guarantee ATS selection or job placement.</p>
-        </div>
-        <div class="template-columns">
-          <div class="template-group">
-            <h3>Free Templates (5)</h3>
-            <ul>
-              <li><strong>Classic ATS</strong> — Clean chronological single-column structure</li>
-              <li><strong>Simple Professional</strong> — Balanced corporate hierarchy</li>
-              <li><strong>Student Resume</strong> — Education, projects, and internship focus</li>
-              <li><strong>Fresher Resume</strong> — Skills and academic capstone layout</li>
-              <li><strong>Modern Minimal</strong> — Crisp whitespace and light dividers</li>
-            </ul>
-          </div>
-          <div class="template-group premium">
-            <h3>Premium Templates (5)</h3>
-            <ul>
-              <li><strong>Executive Professional</strong> — Authoritative dark navy banner</li>
-              <li><strong>Modern Corporate</strong> — Finance &amp; consulting impact layout</li>
-              <li><strong>IT Developer</strong> — Tech stack &amp; GitHub project showcase</li>
-              <li><strong>Creative Professional</strong> — Editorial accent sidebar</li>
-              <li><strong>Elegant Two Column</strong> — Structured dual-column A4 folio</li>
-            </ul>
-          </div>
+        <h2>10 Unique Templates + Live Style Options</h2>
+        <p class="section-sub">Switch between 5 Free and 5 Ad-Unlocked Pro layouts, and customize Accent Color, Text Density, Dividers, and Skill Chips right inside the PDF preview.</p>
+        <div class="template-tags">
+          <span>Classic Serif ATS</span>
+          <span>Split Header Pro</span>
+          <span>Campus Banner</span>
+          <span>Timeline Modern</span>
+          <span>Swiss Grid Minimal</span>
+          <span>Executive Slate &amp; Gold</span>
+          <span>Corporate Boxed Bars</span>
+          <span>Developer Dark Sidebar</span>
+          <span>Creative Right Rail</span>
+          <span>Elegant Teal Folio</span>
         </div>
       </div>
     </section>
 
-    <section id="how-it-works" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2>How It Works</h2>
-          <p>From blank page to recruiter-ready A4 PDF in four steps.</p>
-        </div>
-        <div class="steps-grid">
-          <div class="step-card">
-            <span class="step-num">1</span>
-            <h3>Sign In with Google</h3>
-            <p>Authenticate securely to create your private, synced resume workspace.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-num">2</span>
-            <h3>Choose Your Category</h3>
-            <p>Pick Student, Fresher, Experienced, IT Professional, or General Job Seeker.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-num">3</span>
-            <h3>Build &amp; Polish with AI</h3>
-            <p>Fill your details offline and review optional AI refinements before applying.</p>
-          </div>
-          <div class="step-card">
-            <span class="step-num">4</span>
-            <h3>Export Selectable A4 PDF</h3>
-            <p>Preview multi-page layout, switch templates losslessly, share, or print.</p>
-          </div>
-        </div>
-      </div>
-    </section>
-
-    <section id="download" class="section alt">
+    <section id="download" class="section">
       <div class="container download-box">
         <div>
-          <h2>Download ResumeCraft AI APK</h2>
-          <p>Distributed directly via public GitHub Releases with published SHA-256 verification checksums.</p>
-          <p class="release-info">
-            Latest Version: <strong id="release-tag">v1.0.0</strong>
-            <span id="release-status" class="muted"></span>
-          </p>
-          <div class="hero-actions">
-            <a id="apk-download-link" href="https://github.com/resumecraft-ai/resumecraft-android/releases/latest" class="btn btn-primary" rel="noopener noreferrer">Download Latest APK</a>
-            <a id="release-notes-link" href="https://github.com/resumecraft-ai/resumecraft-android/releases" class="btn btn-outline" rel="noopener noreferrer">View Release Notes</a>
-          </div>
+          <h2>Direct Signed APK Download</h2>
+          <p>Published directly via GitHub Releases with SHA-256 verification and Android signing certificate checks built into the in-app updater.</p>
+          <p class="muted">Android 7.0 (API 24) or higher • Current tag: <strong id="release-tag">v1.0.0</strong></p>
         </div>
-        <div class="install-steps">
-          <h3>Android APK Installation Guide</h3>
-          <ol>
-            <li>Tap <strong>Download Latest APK</strong> to fetch the signed release from GitHub Releases.</li>
-            <li>Optional: Verify the APK's SHA-256 checksum against the published release notes.</li>
-            <li>Open the downloaded <code>.apk</code> file on your Android device.</li>
-            <li>If prompted, enable <em>Install unknown apps</em> for your browser or file manager, then tap <strong>Install</strong>.</li>
-          </ol>
-        </div>
-      </div>
-    </section>
-
-    <section id="faq" class="section">
-      <div class="container">
-        <div class="section-head">
-          <h2>Frequently Asked Questions</h2>
-        </div>
-        <div class="faq-list">
-          <details open>
-            <summary>Does ResumeCraft AI work offline?</summary>
-            <p>Yes. Resume creation, editing, template switching, and native A4 PDF generation work completely offline using Room. Cloud backup and AI suggestions run when you are connected.</p>
-          </details>
-          <details>
-            <summary>Does this website collect my resume data?</summary>
-            <p>No. This landing website is completely static and does not collect, process, or transmit any personal or resume data.</p>
-          </details>
-          <details>
-            <summary>Will the AI invent fake jobs or skills on my resume?</summary>
-            <p>No. ResumeCraft AI is instructed never to fabricate degrees, employers, skills, or metrics, strips personal contact fields before AI requests, and requires your review before applying any edit.</p>
-          </details>
-          <details>
-            <summary>How are APK updates kept safe?</summary>
-            <p>Before launching Android's installer, the app validates the downloaded APK's SHA-256 checksum, package ID, and signing certificate against the currently installed build.</p>
-          </details>
-        </div>
-      </div>
-    </section>
-
-    <section id="contact" class="section alt">
-      <div class="container contact-box">
-        <div>
-          <h2>Contact &amp; Support</h2>
-          <p>Questions, bug reports, or feature requests? Reach out via GitHub Issues or our support email.</p>
-        </div>
-        <div class="contact-links">
-          <a id="github-issues-link" href="https://github.com/resumecraft-ai/resumecraft-android/issues" class="btn btn-outline" rel="noopener noreferrer">GitHub Issues</a>
-          <a href="privacy.html" class="btn btn-outline">Privacy Policy</a>
+        <div class="download-actions">
+          <a id="apk-download-link" href="#" class="btn btn-primary">Download Signed APK</a>
+          <a id="release-notes-link" href="#" class="btn btn-outline">View All Releases</a>
         </div>
       </div>
     </section>
@@ -236,8 +118,11 @@
 
   <footer class="footer">
     <div class="container footer-inner">
-      <span>© <span id="year">2026</span> ResumeCraft AI — Create Your Professional Future.</span>
-      <a href="privacy.html">Privacy Policy</a>
+      <span>&copy; <span id="year">2026</span> My Resume — Create Your Professional Future.</span>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy Policy</a>
+        <a id="github-issues-link" href="#">Support &amp; Issues</a>
+      </div>
     </div>
   </footer>
 

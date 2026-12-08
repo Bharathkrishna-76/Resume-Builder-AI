@@ -12,13 +12,16 @@ import com.example.resumecraft.domain.model.CertificationEntry
 import com.example.resumecraft.domain.model.EducationEntry
 import com.example.resumecraft.domain.model.InternshipEntry
 import com.example.resumecraft.domain.model.LanguageEntry
+import com.example.resumecraft.domain.model.PdfFontScale
 import com.example.resumecraft.domain.model.PersonalInformation
 import com.example.resumecraft.domain.model.ProjectEntry
 import com.example.resumecraft.domain.model.ReferenceEntry
 import com.example.resumecraft.domain.model.ResumeCategory
 import com.example.resumecraft.domain.model.ResumeDocument
 import com.example.resumecraft.domain.model.ResumePayload
+import com.example.resumecraft.domain.model.ResumeStyleOptions
 import com.example.resumecraft.domain.model.TemplateCatalog
+import com.example.resumecraft.domain.model.TemplateLayoutStyle
 import com.example.resumecraft.domain.model.VolunteerEntry
 import com.example.resumecraft.domain.model.WorkExperienceEntry
 import com.example.resumecraft.pdf.ResumePdfGenerator
@@ -37,11 +40,6 @@ import org.robolectric.util.ReflectionHelpers
 import java.io.File
 import java.io.OutputStream
 
-/**
- * Test-only Robolectric shadow for Android's PdfDocument JNI layer (which returns a 0 native
- * handle in JVM Robolectric). Every page still draws onto a real Skia Bitmap Canvas and uses
- * real Minikin StaticLayout text measurement and pagination logic from ResumePdfGenerator.
- */
 @Implements(PdfDocument::class)
 class ShadowTestPdfDocument {
     private val finishedPages = mutableListOf<PdfDocument.PageInfo>()
@@ -84,7 +82,7 @@ class ShadowTestPdfDocument {
         check(!closed) { "document is closed!" }
         val header = buildString {
             append("%PDF-1.4\n")
-            append("% ResumeCraft AI Native PdfDocument Test Stream\n")
+            append("% My Resume Native PdfDocument Test Stream\n")
             append("1 0 obj << /Type /Catalog /Pages 2 0 R >> endobj\n")
             append("2 0 obj << /Type /Pages /Count ${finishedPages.size} >> endobj\n")
             finishedPages.forEachIndexed { idx, info ->
@@ -110,7 +108,6 @@ class ShadowTestPdfDocument {
 class ResumePdfGeneratorTest {
 
     private lateinit var context: Context
-    private lateinit var generator: ResumePdfGenerator
     private lateinit var testOutputDir: File
 
     @Before
@@ -120,7 +117,6 @@ class ResumePdfGeneratorTest {
             "sCache"
         ).clear()
         context = ApplicationProvider.getApplicationContext()
-        generator = ResumePdfGenerator()
         testOutputDir = File(context.cacheDir, "pdfs").apply {
             deleteRecursively()
             mkdirs()
@@ -155,7 +151,8 @@ class ResumePdfGeneratorTest {
                 technicalSkills = listOf("Kotlin", "Jetpack Compose", "Room", "Firebase")
             )
         )
-        val result = generator.generatePdf(context, resume, testOutputDir)
+        val outFile = File(testOutputDir, "single_page.pdf")
+        val result = ResumePdfGenerator.generatePdf(context, resume, outputFile = outFile)
         assertTrue("Expected PDF generation to succeed: ${result.exceptionOrNull()}", result.isSuccess)
         val generated = result.getOrThrow()
         assertTrue(generated.file.exists())
@@ -165,7 +162,7 @@ class ResumePdfGeneratorTest {
     }
 
     @Test
-    fun `long multi page resume automatically splits across multiple A4 pages`() = runTest {
+    fun `long multi page resume splits cleanly for both single column and two column layouts`() = runTest {
         val manyExperiences = (1..12).map { idx ->
             WorkExperienceEntry(
                 company = "Enterprise Tech Corp #$idx",
@@ -179,14 +176,18 @@ class ResumePdfGeneratorTest {
                 achievements = "Reduced P99 API latency by 42% and mentored 8 junior engineers across distributed teams."
             )
         }
-        val longResume = buildSampleResume(templateId = "executive_professional").copy(
-            payload = buildSampleResume().payload.copy(experience = manyExperiences)
-        )
-        val result = generator.generatePdf(context, longResume, testOutputDir)
-        assertTrue("Failed: ${result.exceptionOrNull()}", result.isSuccess)
-        val generated = result.getOrThrow()
-        assertTrue("Expected at least 2 pages, got ${generated.pageCount}", generated.pageCount >= 2)
-        assertPdfMagicHeader(generated.file)
+
+        for (tplId in listOf("executive_professional", "it_developer", "creative_professional", "elegant_two_column")) {
+            val longResume = buildSampleResume(templateId = tplId).copy(
+                payload = buildSampleResume().payload.copy(experience = manyExperiences)
+            )
+            val outFile = File(testOutputDir, "long_$tplId.pdf")
+            val result = ResumePdfGenerator.generatePdf(context, longResume, outputFile = outFile)
+            assertTrue("Template $tplId failed: ${result.exceptionOrNull()}", result.isSuccess)
+            val generated = result.getOrThrow()
+            assertTrue("Template $tplId expected >= 2 pages, got ${generated.pageCount}", generated.pageCount >= 2)
+            assertPdfMagicHeader(generated.file)
+        }
     }
 
     @Test
@@ -203,7 +204,8 @@ class ResumePdfGeneratorTest {
                 )
             )
         )
-        val result = generator.generatePdf(context, minimalResume, testOutputDir)
+        val outFile = File(testOutputDir, "minimal.pdf")
+        val result = ResumePdfGenerator.generatePdf(context, minimalResume, outputFile = outFile)
         assertTrue("Failed: ${result.exceptionOrNull()}", result.isSuccess)
         val generated = result.getOrThrow()
         assertEquals(1, generated.pageCount)
@@ -211,21 +213,36 @@ class ResumePdfGeneratorTest {
     }
 
     @Test
-    fun `all 10 templates free and premium render valid pdf files`() = runTest {
+    fun `all 10 templates have unique layout styles and render valid pdf files with custom options`() = runTest {
         val templates = TemplateCatalog.allTemplates
         assertEquals(10, templates.size)
         assertEquals(5, templates.count { !it.isPremium })
         assertEquals(5, templates.count { it.isPremium })
+        // Every single one of the 10 templates MUST have a distinct layout style!
+        assertEquals(TemplateLayoutStyle.entries.size, templates.map { it.layoutStyle }.distinct().size)
+
+        val customStyle = ResumeStyleOptions(
+            accentHexOverride = "#0F766E",
+            fontScale = PdfFontScale.SPACIOUS,
+            showDividers = true,
+            useSkillChips = true
+        )
 
         for (template in templates) {
             val resume = buildSampleResume(templateId = template.id)
-            val result = generator.generatePdf(context, resume, testOutputDir)
+            val outFile = File(testOutputDir, "${template.id}.pdf")
+            val result = ResumePdfGenerator.generatePdf(
+                context = context,
+                resume = resume,
+                template = template,
+                styleOptions = customStyle,
+                outputFile = outFile
+            )
             assertTrue(
                 "Template ${template.id} failed PDF generation: ${result.exceptionOrNull()}",
                 result.isSuccess
             )
             val generated = result.getOrThrow()
-            assertEquals(template.id, generated.templateId)
             assertTrue(generated.file.exists() && generated.file.length() > 100L)
             assertPdfMagicHeader(generated.file)
         }
@@ -249,7 +266,8 @@ class ResumePdfGeneratorTest {
                 )
             )
         )
-        val result = generator.generatePdf(context, unicodeResume, testOutputDir)
+        val outFile = File(testOutputDir, "unicode.pdf")
+        val result = ResumePdfGenerator.generatePdf(context, unicodeResume, outputFile = outFile)
         assertTrue("Failed: ${result.exceptionOrNull()}", result.isSuccess)
         assertPdfMagicHeader(result.getOrThrow().file)
     }
@@ -257,15 +275,20 @@ class ResumePdfGeneratorTest {
     @Test
     fun `share intent uses secure FileProvider content uri and never raw file uri`() = runTest {
         val resume = buildSampleResume(templateId = "classic_ats")
-        val pdfFile = generator.generatePdf(context, resume, testOutputDir).getOrThrow().file
+        val outFile = File(testOutputDir, "share_test.pdf")
+        val pdfFile = ResumePdfGenerator.generatePdf(context, resume, outputFile = outFile).getOrThrow().file
 
-        val shareIntent = generator.buildShareIntent(context, pdfFile, resume.title)
-        assertEquals(Intent.ACTION_SEND, shareIntent.action)
-        assertEquals("application/pdf", shareIntent.type)
-        assertTrue((shareIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
+        val chooserIntent = ResumePdfGenerator.buildSharePdfIntent(context, pdfFile, resume.title)
+        assertEquals(Intent.ACTION_CHOOSER, chooserIntent.action)
+        @Suppress("DEPRECATION")
+        val innerIntent = chooserIntent.getParcelableExtra<Intent>(Intent.EXTRA_INTENT)
+        assertNotNull(innerIntent)
+        assertEquals(Intent.ACTION_SEND, innerIntent!!.action)
+        assertEquals("application/pdf", innerIntent.type)
+        assertTrue((innerIntent.flags and Intent.FLAG_GRANT_READ_URI_PERMISSION) != 0)
 
         @Suppress("DEPRECATION")
-        val uri = shareIntent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+        val uri = innerIntent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
         assertNotNull(uri)
         assertEquals("content", uri!!.scheme)
         assertEquals("${context.packageName}.fileprovider", uri.authority)

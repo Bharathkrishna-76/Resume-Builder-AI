@@ -11,7 +11,7 @@ enum class ResumeCategory(
     STUDENT("Student", "Highlight coursework, GPA, projects & internships", "student_resume"),
     FRESHER("Fresher", "Showcase academic achievements & core skills", "fresher_resume"),
     EXPERIENCED("Experienced", "Focus on impact, leadership & career trajectory", "classic_ats"),
-    IT_PROFESSIONAL("IT Professional", "Emphasize tech stack, systems & GitHub projects", "it_developer"),
+    IT_PROFESSIONAL("IT Professional", "Emphasize tech stack, systems & GitHub projects", "modern_minimal"),
     GENERAL("General Job Seeker", "Balanced ATS-ready layout for any industry", "simple_professional");
 
     companion object {
@@ -76,6 +76,60 @@ enum class ThemePreference(val label: String) {
     }
 }
 
+enum class TemplateLayoutStyle(
+    val shortBadge: String,
+    val layoutDetail: String
+) {
+    CLASSIC_SERIF_CENTERED("Serif ATS", "Centered serif header with double horizontal rules"),
+    SPLIT_HEADER_STRIPE("Split Header", "Top accent bar with left title & right contact column"),
+    CAMPUS_BANNER_CHIPS("Banner + Chips", "Soft teal rounded header card with pill skill chips"),
+    TIMELINE_MODERN("Timeline Rail", "Vertical milestone rail with circular timeline nodes"),
+    SWISS_LEFT_LABEL_GRID("Swiss Grid", "Asymmetric left section labels & wide right content"),
+    EXECUTIVE_SLATE_GOLD("Slate & Gold", "Dark navy full-bleed banner with gold callout summary"),
+    CORPORATE_BOXED_BARS("Shaded Bars", "Left margin accent stripe with shaded section headers"),
+    DEV_DARK_LEFT_SIDEBAR("Dark Sidebar", "2-column dark charcoal left rail & monospace tech tags"),
+    CREATIVE_RIGHT_RAIL("Right Rail", "2-column violet right sidebar with skill rating bars"),
+    ELEGANT_TEAL_FOLIO("Monogram Folio", "Serif monogram badge over 2-column warm teal folio")
+}
+
+enum class PdfFontScale(val label: String, val multiplier: Float) {
+    COMPACT("Compact", 0.90f),
+    STANDARD("Standard", 1.00f),
+    SPACIOUS("Spacious", 1.10f);
+
+    companion object {
+        fun fromRaw(raw: String?): PdfFontScale =
+            entries.firstOrNull { it.name == raw } ?: STANDARD
+    }
+}
+
+data class AccentColorSwatch(
+    val name: String,
+    val hex: String,
+    val argb: Long
+)
+
+object AccentSwatches {
+    val presets: List<AccentColorSwatch> = listOf(
+        AccentColorSwatch("Template Default", "", 0xFF000000),
+        AccentColorSwatch("Navy", "#0F4C81", 0xFF0F4C81),
+        AccentColorSwatch("Teal", "#0F766E", 0xFF0F766E),
+        AccentColorSwatch("Royal Blue", "#2563EB", 0xFF2563EB),
+        AccentColorSwatch("Emerald", "#047857", 0xFF047857),
+        AccentColorSwatch("Violet", "#7C3AED", 0xFF7C3AED),
+        AccentColorSwatch("Burgundy", "#9F1239", 0xFF9F1239),
+        AccentColorSwatch("Amber Gold", "#B45309", 0xFFB45309),
+        AccentColorSwatch("Charcoal", "#1E293B", 0xFF1E293B)
+    )
+}
+
+data class ResumeStyleOptions(
+    val accentHexOverride: String? = null,
+    val fontScale: PdfFontScale = PdfFontScale.STANDARD,
+    val showDividers: Boolean = true,
+    val useSkillChips: Boolean = true
+)
+
 data class ResumeTemplate(
     val id: String,
     val name: String,
@@ -85,122 +139,133 @@ data class ResumeTemplate(
     val isTwoColumn: Boolean,
     val accentHex: Long,
     val secondaryHex: Long,
-    val recommendedFor: String
+    val recommendedFor: String,
+    val layoutStyle: TemplateLayoutStyle
 )
 
 object TemplateCatalog {
     val allTemplates: List<ResumeTemplate> = listOf(
-        // FREE TEMPLATES (1-5)
+        // FREE TEMPLATES (1-5) — 5 completely distinct single-column / grid setups
         ResumeTemplate(
             id = "classic_ats",
-            name = "Classic ATS",
-            description = "Clean single-column chronological layout engineered for ATS readability.",
+            name = "Classic Serif ATS",
+            description = "Traditional centered Serif header with double rules engineered for 100% ATS readability.",
             isPremium = false,
             isAtsOptimized = true,
             isTwoColumn = false,
             accentHex = 0xFF1E293B,
             secondaryHex = 0xFF475569,
-            recommendedFor = "All Industries"
+            recommendedFor = "All Industries",
+            layoutStyle = TemplateLayoutStyle.CLASSIC_SERIF_CENTERED
         ),
         ResumeTemplate(
             id = "simple_professional",
-            name = "Simple Professional",
-            description = "Timeless typographic hierarchy with understated navy accents.",
+            name = "Split Header Pro",
+            description = "Top navy accent bar with left title, right-aligned contacts, and vertical section markers.",
             isPremium = false,
             isAtsOptimized = true,
             isTwoColumn = false,
             accentHex = 0xFF0F4C81,
             secondaryHex = 0xFF334155,
-            recommendedFor = "General & Corporate"
+            recommendedFor = "General & Corporate",
+            layoutStyle = TemplateLayoutStyle.SPLIT_HEADER_STRIPE
         ),
         ResumeTemplate(
             id = "student_resume",
-            name = "Student Resume",
-            description = "Education-first format showcasing projects, coursework, and internships.",
+            name = "Campus Banner",
+            description = "Soft teal rounded header card, education-first hierarchy, and rounded skill pill chips.",
             isPremium = false,
             isAtsOptimized = true,
             isTwoColumn = false,
             accentHex = 0xFF0D9488,
             secondaryHex = 0xFF115E59,
-            recommendedFor = "University Students"
+            recommendedFor = "University Students",
+            layoutStyle = TemplateLayoutStyle.CAMPUS_BANNER_CHIPS
         ),
         ResumeTemplate(
             id = "fresher_resume",
-            name = "Fresher Resume",
-            description = "Structured entry-level layout highlighting skills and hands-on projects.",
+            name = "Timeline Modern",
+            description = "Vertical blue timeline rail with circular milestone nodes for education, projects & internships.",
             isPremium = false,
             isAtsOptimized = true,
             isTwoColumn = false,
             accentHex = 0xFF2563EB,
             secondaryHex = 0xFF1E40AF,
-            recommendedFor = "Recent Graduates"
+            recommendedFor = "Recent Graduates",
+            layoutStyle = TemplateLayoutStyle.TIMELINE_MODERN
         ),
         ResumeTemplate(
             id = "modern_minimal",
-            name = "Modern Minimal",
-            description = "Generous whitespace and crisp horizontal dividers for effortless scanning.",
+            name = "Swiss Grid Minimal",
+            description = "Editorial Swiss layout placing crisp uppercase labels on the left and content on the right.",
             isPremium = false,
             isAtsOptimized = true,
             isTwoColumn = false,
             accentHex = 0xFF111827,
             secondaryHex = 0xFF6B7280,
-            recommendedFor = "Product & Tech"
+            recommendedFor = "Product & Tech",
+            layoutStyle = TemplateLayoutStyle.SWISS_LEFT_LABEL_GRID
         ),
-        // PREMIUM TEMPLATES (6-10)
+        // AD-UNLOCKED PRO TEMPLATES (6-10) — 5 bold executive, corporate & true 2-column layouts
         ResumeTemplate(
             id = "executive_professional",
-            name = "Executive Professional",
-            description = "Authoritative dark slate header banner built for leadership profiles.",
+            name = "Executive Slate & Gold",
+            description = "Full-bleed dark slate Serif banner with gold underline and bordered leadership summary box.",
             isPremium = true,
             isAtsOptimized = true,
             isTwoColumn = false,
             accentHex = 0xFF0F172A,
             secondaryHex = 0xFFB45309,
-            recommendedFor = "Senior & Executive"
+            recommendedFor = "Senior & Executive",
+            layoutStyle = TemplateLayoutStyle.EXECUTIVE_SLATE_GOLD
         ),
         ResumeTemplate(
             id = "modern_corporate",
-            name = "Modern Corporate",
-            description = "Refined corporate styling with structured impact callouts and section bars.",
+            name = "Corporate Boxed Bars",
+            description = "Full-height left corporate stripe paired with shaded light-blue section header bars.",
             isPremium = true,
             isAtsOptimized = true,
             isTwoColumn = false,
             accentHex = 0xFF1D4ED8,
             secondaryHex = 0xFF0F172A,
-            recommendedFor = "Finance & Consulting"
+            recommendedFor = "Finance & Consulting",
+            layoutStyle = TemplateLayoutStyle.CORPORATE_BOXED_BARS
         ),
         ResumeTemplate(
             id = "it_developer",
-            name = "IT Developer",
-            description = "Technical architecture layout featuring prominent stack badges and GitHub links.",
+            name = "Developer Dark Sidebar",
+            description = "True 2-column dark charcoal left sidebar with emerald accents and monospace tech stack badges.",
             isPremium = true,
             isAtsOptimized = true,
             isTwoColumn = true,
             accentHex = 0xFF047857,
             secondaryHex = 0xFF0F172A,
-            recommendedFor = "Software Engineers"
+            recommendedFor = "Software Engineers",
+            layoutStyle = TemplateLayoutStyle.DEV_DARK_LEFT_SIDEBAR
         ),
         ResumeTemplate(
             id = "creative_professional",
-            name = "Creative Professional",
-            description = "Distinctive editorial accent sidebar designed for designers and strategists.",
+            name = "Creative Right Rail",
+            description = "True 2-column editorial layout with a tinted violet right sidebar and visual skill dots.",
             isPremium = true,
             isAtsOptimized = false,
             isTwoColumn = true,
             accentHex = 0xFF7C3AED,
             secondaryHex = 0xFF312E81,
-            recommendedFor = "Design & Marketing"
+            recommendedFor = "Design & Marketing",
+            layoutStyle = TemplateLayoutStyle.CREATIVE_RIGHT_RAIL
         ),
         ResumeTemplate(
             id = "elegant_two_column",
-            name = "Elegant Two Column",
-            description = "Balanced two-column A4 folio pairing a clean skills rail with rich narrative.",
+            name = "Elegant Teal Folio",
+            description = "Serif circular monogram header over a refined 2-column warm teal folio layout.",
             isPremium = true,
             isAtsOptimized = false,
             isTwoColumn = true,
             accentHex = 0xFF0F766E,
             secondaryHex = 0xFF134E4A,
-            recommendedFor = "Experienced & Hybrid"
+            recommendedFor = "Experienced & Hybrid",
+            layoutStyle = TemplateLayoutStyle.ELEGANT_TEAL_FOLIO
         )
     )
 
